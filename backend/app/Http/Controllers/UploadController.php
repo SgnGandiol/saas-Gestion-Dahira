@@ -18,6 +18,6 @@ class UploadController extends Controller
         $filename = Str::uuid() . '.' . $ext;
         $request->file('file')->storeAs('uploads/members', $filename, 'public');
 
-        return response()->json(['url' => '/storage/uploads/members/' . $filename]);
+        return response()->json(['url' => asset('storage/uploads/members/' . $filename)]);
     }
 }

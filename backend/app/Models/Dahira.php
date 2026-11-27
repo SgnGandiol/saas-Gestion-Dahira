@@ -12,12 +12,21 @@ class Dahira extends Model
 
     protected $fillable = [
         'name', 'slug', 'city', 'country',
-        'phone', 'email', 'logo', 'description', 'is_active',
+        'phone', 'email', 'logo', 'description', 'is_active', 'tour_day',
+        'default_tour_time', 'reminders_24h_enabled', 'reminders_2h_enabled',
     ];
 
     protected $casts = [
-        'is_active' => 'boolean',
+        'is_active'              => 'boolean',
+        'tour_day'               => 'integer',
+        'reminders_24h_enabled'  => 'boolean',
+        'reminders_2h_enabled'   => 'boolean',
     ];
+
+    public function notifications(): HasMany
+    {
+        return $this->hasMany(Notification::class);
+    }
 
     public function members(): HasMany
     {

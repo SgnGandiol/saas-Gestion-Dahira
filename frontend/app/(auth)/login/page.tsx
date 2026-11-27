@@ -2,8 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { useMutation, ApolloError } from '@apollo/client/react'
-import { useApolloClient } from '@apollo/client/react'
+import { useMutation, useApolloClient } from '@apollo/client/react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -67,8 +66,8 @@ export default function LoginPage() {
           router.push(redirectTo)
         }, 100)
       },
-      onError: (err: ApolloError) => {
-        const message = (err as ApolloError).graphQLErrors?.[0]?.message ?? err?.message ?? 'Erreur de connexion'
+      onError: (err) => {
+        const message = err.graphQLErrors?.[0]?.message ?? err?.message ?? 'Erreur de connexion'
         setServerError(message)
       },
     }
@@ -120,6 +119,12 @@ export default function LoginPage() {
             <Button type="submit" size="lg" loading={loading} className="w-full">
               Se connecter
             </Button>
+
+            <div className="text-center pt-1">
+              <Link href="/forgot-password" className="text-sm text-emerald-600 hover:text-emerald-700 font-medium transition-colors">
+                Mot de passe oublié ?
+              </Link>
+            </div>
           </form>
 
         </div>

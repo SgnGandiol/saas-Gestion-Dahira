@@ -11,6 +11,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { useAuthStore } from '@/store/auth.store'
+import { useActiveDahiraId } from '@/hooks/useActiveDahira'
 import { GET_ROTATIONS, SUGGEST_NEXT_HOUSE } from '@/graphql/queries/rotations'
 import { GET_MEMBERS } from '@/graphql/queries/members'
 import { GET_ROTATION_LOGS, SUGGEST_BEST_SOLUTION, PREVIEW_REBUILD } from '@/graphql/queries/rotationEngine'
@@ -178,7 +179,7 @@ function CascadePreviewTable({ preview }: { preview: CascadePreview }) {
 
 export default function RotationsPage() {
   const { user } = useAuthStore()
-  const dahiraId = user?.dahira?.id
+  const dahiraId = useActiveDahiraId()
 
   // ── Modal states ──────────────────────────────────────────────
   const [showAutoModal, setShowAutoModal]         = useState(false)
@@ -1092,6 +1093,7 @@ export default function RotationsPage() {
       {showCustomPlanner && dahiraId && (
         <TourCustomPlanner
           dahiraId={dahiraId}
+          tourDay={user?.dahira?.tour_day}
           onClose={() => setShowCustomPlanner(false)}
           onSuccess={() => { setShowCustomPlanner(false); refetch() }}
         />
@@ -1403,15 +1405,15 @@ export default function RotationsPage() {
           <Button onClick={() => setShowManualModal(true)} variant="ghost" className="flex-1 sm:flex-none border border-gray-300">
             <Plus className="h-4 w-4" /> Manuel
           </Button>
-          <Button onClick={() => setShowReorderPlanner(true)} variant="ghost"
+          {/* <Button onClick={() => setShowReorderPlanner(true)} variant="ghost"
             className="flex-1 sm:flex-none border border-orange-300 text-orange-700 hover:bg-orange-50">
             <ArrowLeftRight className="h-4 w-4" />
             Réordonner
-          </Button>
+          </Button> */}
           <Button onClick={() => setShowCustomPlanner(true)} variant="ghost"
             className="flex-1 sm:flex-none border border-blue-300 text-blue-700 hover:bg-blue-50">
             <GripVertical className="h-4 w-4" />
-            <span className="hidden sm:inline">Glisser-déposer</span>
+            <span className="hidden sm:inline">Réordonner</span>
             <span className="sm:hidden">Glisser</span>
           </Button>
           <Button onClick={() => { setPeriodResult(null); setShowPeriodModal(true) }} variant="ghost"

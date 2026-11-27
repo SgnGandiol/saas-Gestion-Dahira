@@ -12,6 +12,10 @@ export const GET_DAHIRAS = gql`
       email
       description
       is_active
+      tour_day
+      default_tour_time
+      reminders_24h_enabled
+      reminders_2h_enabled
       created_at
     }
   }

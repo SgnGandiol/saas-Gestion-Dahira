@@ -18,10 +18,15 @@ export interface Dahira {
   email?: string
   description?: string
   is_active: boolean
+  tour_day?: number | null
+  default_tour_time?: string | null
+  reminders_24h_enabled?: boolean
+  reminders_2h_enabled?: boolean
   created_at?: string
 }
 
 export type MemberAvailabilityStatus = 'available' | 'unavailable' | 'travel' | 'sick' | 'suspended'
+export type MemberAccountStatus = 'pending' | 'invited' | 'active'
 
 export interface Member {
   id: string
@@ -34,6 +39,7 @@ export interface Member {
   profession?: string
   joined_at?: string
   is_active: boolean
+  account_status: MemberAccountStatus
   availability_status: MemberAvailabilityStatus
   absence_frequency: number
   priority_score: number
@@ -125,4 +131,36 @@ export interface Assignment {
   completed: boolean
   member: Member
   rotation: Rotation
+}
+
+export type NotificationChannel = 'whatsapp' | 'sms'
+export type NotificationStatus = 'pending' | 'sent' | 'delivered' | 'failed'
+export type NotificationAudienceType = 'all' | 'rotation' | 'house' | 'custom'
+
+export interface Notification {
+  id: string
+  channel: NotificationChannel
+  template: string
+  message: string
+  status: NotificationStatus
+  error?: string
+  sent_at?: string
+  delivered_at?: string
+  created_at: string
+  member?: Pick<Member, 'id' | 'full_name' | 'phone'>
+  rotation?: Pick<Rotation, 'id' | 'scheduled_date'>
+}
+
+export interface NotificationChannelStats {
+  channel: NotificationChannel
+  sent: number
+  delivered: number
+  pending: number
+  failed: number
+}
+
+export interface NotificationStats {
+  channels: NotificationChannelStats[]
+  total_sent: number
+  total_failed: number
 }

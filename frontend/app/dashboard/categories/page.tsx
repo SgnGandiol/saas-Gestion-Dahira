@@ -10,6 +10,7 @@ import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useAuthStore } from '@/store/auth.store'
+import { useActiveDahiraId } from '@/hooks/useActiveDahira'
 import { GET_MEMBER_CATEGORIES } from '@/graphql/queries/categories'
 import { CREATE_MEMBER_CATEGORY, UPDATE_MEMBER_CATEGORY, DELETE_MEMBER_CATEGORY } from '@/graphql/mutations/categories'
 import { MemberCategory } from '@/types'
@@ -35,7 +36,7 @@ const COLOR_PRESETS = [
 
 export default function CategoriesPage() {
   const { user } = useAuthStore()
-  const dahiraId = user?.dahira?.id
+  const dahiraId = useActiveDahiraId()
 
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [selected, setSelected] = useState<MemberCategory | undefined>(undefined)

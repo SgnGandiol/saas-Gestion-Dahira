@@ -31,6 +31,12 @@ class ResolveTenantMiddleware
     private function resolveFromSubdomain(Request $request): ?Dahira
     {
         $host  = $request->getHost();
+
+        // The API's own host (e.g. xxx.up.railway.app) is never a tenant subdomain
+        if ($host === parse_url((string) config('app.url'), PHP_URL_HOST)) {
+            return null;
+        }
+
         $parts = explode('.', $host);
 
         if (count($parts) < 3) {

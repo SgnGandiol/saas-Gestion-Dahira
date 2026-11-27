@@ -14,6 +14,7 @@ import {
   Building2,
   X,
   Tag,
+  MessageCircle,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/store/auth.store'
@@ -21,6 +22,8 @@ import { apolloClient } from '@/lib/apollo'
 import { useMutation } from '@apollo/client/react'
 import { LOGOUT_MUTATION } from '@/graphql/mutations/auth'
 import { Logo } from '@/components/layout/Logo'
+import { DahiraSelector } from '@/components/layout/DahiraSelector'
+import { useSuperAdminStore } from '@/store/superAdmin.store'
 
 const navItems = [
   { href: '/dashboard',             label: 'Tableau de bord', icon: LayoutDashboard },
@@ -30,6 +33,7 @@ const navItems = [
   { href: '/dashboard/rotations',   label: 'Tours',           icon: RotateCcw },
   { href: '/dashboard/finance',     label: 'Finance',         icon: DollarSign },
   { href: '/dashboard/assignments', label: 'Tâches',          icon: ClipboardList },
+  { href: '/dashboard/notifications', label: 'Notifications', icon: MessageCircle },
   { href: '/dashboard/settings',    label: 'Paramètres',      icon: Settings },
 ]
 
@@ -39,7 +43,9 @@ interface SidebarProps {
 
 export function Sidebar({ onClose }: SidebarProps) {
   const pathname = usePathname()
-  const { user, clearAuth, isSuperAdmin } = useAuthStore()
+  const { user, clearAuth } = useAuthStore()
+  const { activeDahira } = useSuperAdminStore()
+  const isSuperAdmin = user?.roles?.includes('super_admin') === true
   const [logoutMutation] = useMutation(LOGOUT_MUTATION)
 
   const handleLogout = async () => {
@@ -59,10 +65,21 @@ export function Sidebar({ onClose }: SidebarProps) {
       <div className="flex items-center gap-3 px-6 py-5 border-b border-gray-100">
         <Logo size={36} className="shrink-0" />
         <div className="flex-1 min-w-0">
-          <p className="text-sm font-semibold text-gray-900 truncate">
-            {user?.dahira?.name ?? 'Mon Dahira'}
-          </p>
-          <p className="text-xs text-gray-500">{user?.dahira?.city ?? ''}</p>
+          {isSuperAdmin ? (
+            <>
+              <p className="text-xs font-bold text-emerald-700 uppercase tracking-wide">Super Admin</p>
+              {activeDahira && (
+                <p className="text-xs text-gray-500 truncate">{activeDahira.name}</p>
+              )}
+            </>
+          ) : (
+            <>
+              <p className="text-sm font-semibold text-gray-900 truncate">
+                {user?.dahira?.name ?? 'Mon Dahira'}
+              </p>
+              <p className="text-xs text-gray-500">{user?.dahira?.city ?? ''}</p>
+            </>
+          )}
         </div>
         {onClose && (
           <button
@@ -75,9 +92,16 @@ export function Sidebar({ onClose }: SidebarProps) {
         )}
       </div>
 
+      {/* Sélecteur dahira (super admin uniquement) */}
+      {isSuperAdmin && (
+        <div className="border-b border-gray-100 pt-3">
+          <DahiraSelector />
+        </div>
+      )}
+
       {/* Navigation */}
       <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-0.5">
-        {isSuperAdmin() && (
+        {isSuperAdmin && (
           <Link
             href="/dashboard/dahiras"
             onClick={onClose}

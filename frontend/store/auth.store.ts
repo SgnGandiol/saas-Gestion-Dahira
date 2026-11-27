@@ -25,6 +25,7 @@ interface User {
     phone?: string
     email?: string
     is_active?: boolean
+    tour_day?: number | null
   }
 }
 

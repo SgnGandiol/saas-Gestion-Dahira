@@ -39,6 +39,7 @@ export interface RotationReorderPlannerProps {
 
 export interface TourCustomPlannerProps {
   dahiraId:  string
+  tourDay?:  number | null   // 0=dim … 6=sam, null = non défini
   onClose:   () => void
   onSuccess: () => void
 }
@@ -79,7 +80,7 @@ function fmt(d: Date) {
 }
 
 // ── Component ──────────────────────────────────────────────────
-export function TourCustomPlanner({ dahiraId, onClose, onSuccess }: TourCustomPlannerProps) {
+export function TourCustomPlanner({ dahiraId, tourDay, onClose, onSuccess }: TourCustomPlannerProps) {
 
   // ── Config ───────────────────────────────────────────────────
   const [startDate,     setStartDate]     = useState('')
@@ -87,9 +88,10 @@ export function TourCustomPlanner({ dahiraId, onClose, onSuccess }: TourCustomPl
   const [clearFuture,   setClearFuture]   = useState(false)
 
   // Initialise la date de départ côté client uniquement (SSR-safe)
+  // Utilise le jour configuré pour la dahira (défaut : dimanche=0)
   useEffect(() => {
-    setStartDate(nextWeekday(0)) // prochain dimanche
-  }, [])
+    setStartDate(nextWeekday(tourDay ?? 0))
+  }, [tourDay])
 
   // ── Data ─────────────────────────────────────────────────────
   const { data: mData, loading: mLoading } = useQuery(GET_MEMBERS, {

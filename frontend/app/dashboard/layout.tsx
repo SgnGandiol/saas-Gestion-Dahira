@@ -5,12 +5,15 @@ import { useRouter } from 'next/navigation'
 import { useQuery } from '@apollo/client/react'
 import { Menu } from 'lucide-react'
 import { Sidebar } from '@/components/layout/Sidebar'
+import { SuperAdminBanner } from '@/components/layout/SuperAdminBanner'
+import { useActiveDahira } from '@/hooks/useActiveDahira'
 import { useAuthStore } from '@/store/auth.store'
 import { GET_ME } from '@/graphql/queries/dashboard'
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter()
   const { token, user, setUser } = useAuthStore()
+  const activeDahira = useActiveDahira()
   const [isHydrated, setIsHydrated] = useState(false)
   const [sidebarOpen, setSidebarOpen] = useState(false)
 
@@ -68,11 +71,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               <span className="text-white font-bold text-xs">SGD</span>
             </div>
             <span className="text-sm font-semibold text-gray-900 truncate">
-              {user?.dahira?.name ?? 'Mon Dahira'}
+              {activeDahira?.name ?? 'Mon Dahira'}
             </span>
           </div>
         </header>
 
+        <SuperAdminBanner />
         <main className="flex-1 overflow-y-auto">
           <div className="p-4 md:p-8">{children}</div>
         </main>

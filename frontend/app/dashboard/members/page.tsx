@@ -1,14 +1,23 @@
 'use client'
 
 import { useQuery, useMutation } from '@apollo/client/react'
-import { Users, Plus, Search, Edit2, Trash2, Home, Phone, X, UserCheck, UserX, Eye } from 'lucide-react'
+import { Users, Plus, Search, Edit2, Trash2, Home, Phone, X, UserCheck, UserX, Eye, Link2, Send } from 'lucide-react'
 import { useState, useMemo } from 'react'
 import { MemberModal } from '@/components/members/MemberModal'
 import { MemberDetailDrawer } from '@/components/members/MemberDetailDrawer'
+import { InviteLinkModal } from '@/components/members/InviteLinkModal'
 import { useAuthStore } from '@/store/auth.store'
+import { useActiveDahira, useActiveDahiraId } from '@/hooks/useActiveDahira'
 import { GET_MEMBERS } from '@/graphql/queries/members'
 import { DELETE_MEMBER } from '@/graphql/mutations/members'
-import { Member, MemberAvailabilityStatus } from '@/types'
+import { SEND_MEMBER_INVITATION } from '@/graphql/mutations/invitations'
+import { Member, MemberAccountStatus, MemberAvailabilityStatus } from '@/types'
+
+const ACCOUNT_STATUS_CONFIG: Record<MemberAccountStatus, { label: string; className: string }> = {
+  pending: { label: 'Sans compte', className: 'bg-gray-100 text-gray-500' },
+  invited: { label: 'Invité',      className: 'bg-blue-100 text-blue-700' },
+  active:  { label: 'Compte actif',className: 'bg-emerald-100 text-emerald-700' },
+}
 
 const BACKEND = (process.env.NEXT_PUBLIC_GRAPHQL_URL ?? 'http://localhost:8081/graphql').replace('/graphql', '')
 
@@ -29,21 +38,39 @@ type FilterStatus = 'all' | 'active' | 'inactive'
 
 export default function MembersPage() {
   const { user } = useAuthStore()
+  const dahiraId = useActiveDahiraId()
+  const activeDahira = useActiveDahira()
   const [search, setSearch]               = useState('')
   const [filterStatus, setFilterStatus]   = useState<FilterStatus>('all')
   const [isModalOpen, setIsModalOpen]     = useState(false)
   const [selectedMember, setSelectedMember] = useState<Member | undefined>(undefined)
   const [detailMember, setDetailMember]   = useState<Member | null>(null)
+  const [isInviteModalOpen, setIsInviteModalOpen] = useState(false)
 
   const { data, loading, refetch } = useQuery(GET_MEMBERS, {
-    variables: { dahira_id: user?.dahira?.id, first: 100, page: 1 },
-    skip: !user?.dahira?.id,
+    variables: { dahira_id: dahiraId, first: 100, page: 1 },
+    skip: !dahiraId,
   })
 
   const [deleteMember, { loading: deleteLoading }] = useMutation(DELETE_MEMBER, {
     onCompleted: () => refetch(),
     onError: (err: any) => alert('Erreur: ' + (err?.graphQLErrors?.[0]?.message ?? err.message)),
   })
+
+  const [sendInvitation, { loading: sendingInvite }] = useMutation(SEND_MEMBER_INVITATION, {
+    onCompleted: (res: any) => {
+      const p = res.sendMemberInvitation
+      alert(p.sent ? 'Invitation envoyée.' : `Lien généré mais non envoyé : ${p.send_error ?? 'canal indisponible'}\n\n${p.url}`)
+      refetch()
+    },
+    onError: (err: any) => alert('Erreur: ' + (err?.graphQLErrors?.[0]?.message ?? err.message)),
+  })
+
+  const handleInvite = (m: any) => {
+    if (confirm(`Envoyer une invitation WhatsApp à ${m.full_name} pour activer son compte ?`)) {
+      sendInvitation({ variables: { member_id: m.id, channel: 'whatsapp' } })
+    }
+  }
 
   const members: any[] = data?.members?.data ?? []
   const total = data?.members?.paginatorInfo?.total ?? 0
@@ -95,9 +122,17 @@ export default function MembersPage() {
         isOpen={isModalOpen}
         onClose={handleCloseModal}
         onSuccess={() => refetch()}
-        dahiraId={user?.dahira?.id || ''}
+        dahiraId={dahiraId || ''}
         member={selectedMember}
       />
+
+      {isInviteModalOpen && dahiraId && (
+        <InviteLinkModal
+          dahiraId={dahiraId}
+          dahiraName={activeDahira?.name}
+          onClose={() => setIsInviteModalOpen(false)}
+        />
+      )}
 
       {/* ── En-tête ── */}
       <div className="flex items-center justify-between gap-3">
@@ -105,12 +140,19 @@ export default function MembersPage() {
           <h1 className="text-2xl font-bold text-gray-900">Membres</h1>
           <p className="text-sm text-gray-400 mt-0.5">{total} membres enregistrés</p>
         </div>
-        <button onClick={() => handleOpenModal()}
-          className="flex items-center gap-2 h-10 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold transition-colors shrink-0">
-          <Plus className="h-4 w-4" />
-          <span className="hidden sm:inline">Ajouter un membre</span>
-          <span className="sm:hidden">Ajouter</span>
-        </button>
+        <div className="flex items-center gap-2 shrink-0">
+          <button onClick={() => setIsInviteModalOpen(true)}
+            className="flex items-center gap-2 h-10 px-4 rounded-xl border border-emerald-600 text-emerald-600 hover:bg-emerald-50 text-sm font-semibold transition-colors">
+            <Link2 className="h-4 w-4" />
+            <span className="hidden sm:inline">Inviter des membres</span>
+          </button>
+          <button onClick={() => handleOpenModal()}
+            className="flex items-center gap-2 h-10 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold transition-colors">
+            <Plus className="h-4 w-4" />
+            <span className="hidden sm:inline">Ajouter un membre</span>
+            <span className="sm:hidden">Ajouter</span>
+          </button>
+        </div>
       </div>
 
       {/* ── Stats chips ── */}
@@ -231,6 +273,11 @@ export default function MembersPage() {
                         Inactif
                       </span>
                     )}
+                    {m.account_status && m.account_status !== 'active' && (
+                      <span className={`rounded-full px-2 py-0.5 text-[10px] font-medium shrink-0 ${ACCOUNT_STATUS_CONFIG[m.account_status as MemberAccountStatus].className}`}>
+                        {ACCOUNT_STATUS_CONFIG[m.account_status as MemberAccountStatus].label}
+                      </span>
+                    )}
                     {isUnavail && (
                       <span className={`flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium shrink-0 ${avail.bg}`}>
                         <span className={`h-1.5 w-1.5 rounded-full ${avail.dot}`} />
@@ -259,6 +306,15 @@ export default function MembersPage() {
 
                 {/* Actions — toujours visibles */}
                 <div className="flex items-center gap-1 shrink-0">
+                  {m.account_status !== 'active' && m.phone && (
+                    <button
+                      onClick={() => handleInvite(m)}
+                      disabled={!!sendingInvite}
+                      title="Envoyer une invitation"
+                      className="flex h-8 w-8 items-center justify-center rounded-xl text-emerald-600 hover:bg-emerald-50 transition-colors disabled:opacity-40">
+                      <Send className="h-3.5 w-3.5" />
+                    </button>
+                  )}
                   <button
                     onClick={() => setDetailMember(m)}
                     title="Détail"

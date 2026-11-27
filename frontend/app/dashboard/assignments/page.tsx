@@ -6,6 +6,7 @@ import { ClipboardList, Plus, CheckCircle, Circle, Trash2, Home } from 'lucide-r
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { useAuthStore } from '@/store/auth.store'
+import { useActiveDahiraId } from '@/hooks/useActiveDahira'
 import { GET_ROTATIONS } from '@/graphql/queries/rotations'
 import { GET_MEMBERS } from '@/graphql/queries/members'
 import { CREATE_ASSIGNMENT, TOGGLE_ASSIGNMENT, DELETE_ASSIGNMENT } from '@/graphql/mutations/rotations'
@@ -23,7 +24,7 @@ const TASKS = [
 
 export default function AssignmentsPage() {
   const { user } = useAuthStore()
-  const dahiraId = user?.dahira?.id
+  const dahiraId = useActiveDahiraId()
 
   const [selectedRotationId, setSelectedRotationId] = useState<string>('')
   const [showModal, setShowModal] = useState(false)

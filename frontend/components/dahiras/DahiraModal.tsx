@@ -1,11 +1,38 @@
 'use client'
 
 import { useState } from 'react'
-import { useMutation, ApolloError } from '@apollo/client/react'
+import { useMutation } from '@apollo/client/react'
 import { X, Copy, CheckCircle } from 'lucide-react'
 import { DahiraForm, DahiraFormData } from './DahiraForm'
 import { CREATE_DAHIRA, UPDATE_DAHIRA } from '@/graphql/mutations/dahiras'
 import { Dahira } from '@/types'
+
+const FIELD_LABELS: Record<string, string> = {
+  'input.name':           'Nom',
+  'input.email':          'Email du dahira',
+  'input.admin_name':     'Nom de l\'admin',
+  'input.admin_email':    'Email admin',
+  'input.admin_password': 'Mot de passe admin',
+}
+
+function extractGraphQLError(err: { graphQLErrors?: { message: string; extensions?: { validation?: Record<string, string[]> } }[]; message: string }): string {
+  const gqlErr = err.graphQLErrors?.[0]
+  if (!gqlErr) return err.message
+
+  const validation = (gqlErr.extensions?.validation ?? {}) as Record<string, string[]>
+  const entries = Object.entries(validation)
+  if (entries.length === 0) return gqlErr.message
+
+  return entries
+    .map(([field, messages]) => {
+      const label = FIELD_LABELS[field] ?? field.replace('input.', '')
+      const msg = messages[0] ?? ''
+      if (msg.includes('already been taken')) return `${label} : cette adresse est déjà utilisée`
+      if (msg.includes('min:')) return `${label} : trop court`
+      return `${label} : ${msg}`
+    })
+    .join(' · ')
+}
 
 interface AdminCredentials {
   email: string
@@ -32,16 +59,12 @@ export function DahiraModal({ isOpen, onClose, onSuccess, dahira }: DahiraModalP
         password: data.createDahira.admin_password,
       })
     },
-    onError: (err: ApolloError) => {
-      setError(err.graphQLErrors?.[0]?.message ?? 'Erreur lors de la création')
-    },
+    onError: (err) => setError(extractGraphQLError(err)),
   })
 
   const [updateDahira, { loading: updateLoading }] = useMutation(UPDATE_DAHIRA, {
     onCompleted: () => { onSuccess(); onClose() },
-    onError: (err: ApolloError) => {
-      setError(err.graphQLErrors?.[0]?.message ?? 'Erreur lors de la mise à jour')
-    },
+    onError: (err) => setError(extractGraphQLError(err)),
   })
 
   const handleSubmit = (data: DahiraFormData) => {
@@ -78,17 +101,17 @@ export function DahiraModal({ isOpen, onClose, onSuccess, dahira }: DahiraModalP
   if (!isOpen) return null
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-      <div className="w-full max-w-lg rounded-lg bg-white shadow-lg">
-        <div className="flex items-center justify-between border-b border-gray-200 px-6 py-4">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 p-0 sm:p-4">
+      <div className="w-full sm:max-w-lg sm:rounded-2xl rounded-t-3xl bg-white shadow-2xl flex flex-col max-h-[92vh]">
+        <div className="flex items-center justify-between border-b border-gray-100 px-6 py-4 shrink-0">
           <h2 className="text-lg font-semibold text-gray-900">
             {credentials ? 'Dahira créée' : dahira ? 'Modifier la Dahira' : 'Nouvelle Dahira'}
           </h2>
-          <button onClick={handleClose} className="text-gray-400 hover:text-gray-600 transition-colors">
+          <button onClick={handleClose} className="text-gray-400 hover:text-gray-600 transition-colors rounded-xl p-1.5 hover:bg-gray-100">
             <X className="h-5 w-5" />
           </button>
         </div>
-        <div className="p-6">
+        <div className="flex-1 overflow-y-auto p-6">
           {credentials ? (
             <div className="space-y-4">
               <div className="flex items-center gap-3 rounded-lg bg-emerald-50 p-4">

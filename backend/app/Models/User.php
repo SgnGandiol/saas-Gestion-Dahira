@@ -16,6 +16,8 @@ class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable, HasApiTokens, HasRoles;
 
+    protected $guard_name = 'web';
+
     protected $fillable = [
         'name', 'email', 'password', 'dahira_id',
     ];

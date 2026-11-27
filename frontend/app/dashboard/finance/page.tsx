@@ -11,6 +11,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useAuthStore } from '@/store/auth.store'
+import { useActiveDahiraId } from '@/hooks/useActiveDahira'
 import { GET_CONTRIBUTIONS, GET_EXPENSES } from '@/graphql/queries/finance'
 import { GET_MEMBERS } from '@/graphql/queries/members'
 import { GET_ROTATIONS } from '@/graphql/queries/rotations'
@@ -40,7 +41,7 @@ const EXPENSE_CATEGORIES = [
 
 export default function FinancePage() {
   const { user } = useAuthStore()
-  const dahiraId = user?.dahira?.id
+  const dahiraId = useActiveDahiraId()
 
   const [activeTab, setActiveTab]         = useState<FinanceTab>('tours')
   const [selectedRotationId, setSelectedRotationId] = useState<string | null>(null)

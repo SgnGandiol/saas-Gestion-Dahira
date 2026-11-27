@@ -7,6 +7,16 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Dahira } from '@/types'
 
+const TOUR_DAYS = [
+  { value: 0, label: 'Dimanche' },
+  { value: 1, label: 'Lundi'    },
+  { value: 2, label: 'Mardi'    },
+  { value: 3, label: 'Mercredi' },
+  { value: 4, label: 'Jeudi'    },
+  { value: 5, label: 'Vendredi' },
+  { value: 6, label: 'Samedi'   },
+]
+
 const dahiraSchema = z.object({
   name:        z.string().min(2, 'Le nom doit contenir au moins 2 caractères'),
   city:        z.string().optional().or(z.literal('')),
@@ -15,6 +25,7 @@ const dahiraSchema = z.object({
   email:       z.string().email('Email invalide').optional().or(z.literal('')),
   description: z.string().optional().or(z.literal('')),
   is_active:   z.boolean(),
+  tour_day:    z.number().int().min(0).max(6).nullable().optional(),
   // Champs admin — requis uniquement à la création
   admin_name:     z.string().min(2, 'Nom requis').optional().or(z.literal('')),
   admin_email:    z.string().email('Email invalide').optional().or(z.literal('')),
@@ -31,7 +42,7 @@ interface DahiraFormProps {
 }
 
 export function DahiraForm({ dahira, onSubmit, isLoading = false, error }: DahiraFormProps) {
-  const { register, handleSubmit, formState: { errors } } = useForm<DahiraFormData>({
+  const { register, handleSubmit, setValue, watch, formState: { errors } } = useForm<DahiraFormData>({
     resolver: zodResolver(dahiraSchema),
     defaultValues: dahira
       ? {
@@ -42,9 +53,11 @@ export function DahiraForm({ dahira, onSubmit, isLoading = false, error }: Dahir
           email:       dahira.email || '',
           description: (dahira as any).description || '',
           is_active:   dahira.is_active,
+          tour_day:    dahira.tour_day ?? null,
         }
-      : { is_active: true, country: 'Sénégal' },
+      : { is_active: true, country: 'Sénégal', tour_day: null },
   })
+  const tourDay = watch('tour_day')
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
@@ -114,6 +127,35 @@ export function DahiraForm({ dahira, onSubmit, isLoading = false, error }: Dahir
         <label htmlFor="is_active" className="text-sm font-medium text-gray-700">
           Dahira active
         </label>
+      </div>
+
+      <div>
+        <label className="block text-sm font-medium text-gray-700 mb-2">
+          Jour des tours
+        </label>
+        <div className="flex flex-wrap gap-2">
+          {TOUR_DAYS.map(d => (
+            <button
+              key={d.value}
+              type="button"
+              disabled={isLoading}
+              onClick={() => setValue('tour_day', tourDay === d.value ? null : d.value, { shouldDirty: true })}
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors
+                ${tourDay === d.value
+                  ? 'bg-emerald-600 border-emerald-600 text-white'
+                  : 'bg-white border-gray-300 text-gray-700 hover:border-emerald-400 hover:text-emerald-700'
+                }
+                disabled:opacity-50`}
+            >
+              {d.label}
+            </button>
+          ))}
+        </div>
+        <p className="mt-1 text-xs text-gray-400">
+          {tourDay !== null && tourDay !== undefined
+            ? `Les planifications démarreront automatiquement le prochain ${TOUR_DAYS[tourDay]?.label.toLowerCase()}.`
+            : 'Non défini — le planificateur utilisera dimanche par défaut.'}
+        </p>
       </div>
 
       {!dahira && (

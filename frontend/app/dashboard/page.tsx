@@ -1,11 +1,15 @@
 'use client'
 
 import { useQuery } from '@apollo/client/react'
-import { Users, Home, RotateCcw, DollarSign, TrendingUp, Calendar, TrendingDown, Wallet } from 'lucide-react'
+import { Users, Home, RotateCcw, DollarSign, TrendingUp, Calendar, TrendingDown, Wallet, Building2, Globe, Eye } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { useAuthStore } from '@/store/auth.store'
+import { useSuperAdminStore } from '@/store/superAdmin.store'
 import { GET_ME, GET_DASHBOARD_STATS } from '@/graphql/queries/dashboard'
+import { GET_DAHIRAS } from '@/graphql/queries/dahiras'
 import { formatDate } from '@/lib/utils'
+import { useActiveDahira, useActiveDahiraId } from '@/hooks/useActiveDahira'
+import { Dahira } from '@/types'
 
 interface DashboardStats {
   active_members_count: number
@@ -22,17 +26,105 @@ interface DashboardStats {
 }
 
 export default function DashboardPage() {
-  const { user: storeUser } = useAuthStore()
-  const dahiraId = storeUser?.dahira?.id
+  const { user: storeUser, isSuperAdmin } = useAuthStore()
+  const { setActiveDahira } = useSuperAdminStore()
+  const activeDahiraCtx = useActiveDahira()
+  const dahiraId = activeDahiraCtx?.id
 
   const { data: meData } = useQuery(GET_ME)
   const { data: statsData, loading: statsLoading } = useQuery<{ dashboardStats: DashboardStats }>(
     GET_DASHBOARD_STATS,
     { variables: { dahira_id: dahiraId }, skip: !dahiraId }
   )
+  const { data: dahirasData, loading: dahirasLoading } = useQuery(GET_DAHIRAS, {
+    skip: !isSuperAdmin(),
+  })
 
   const me    = meData?.me ?? storeUser
   const stats = statsData?.dashboardStats
+
+  // Global super admin view (no dahira selected)
+  if (isSuperAdmin() && !dahiraId) {
+    const dahiras: Dahira[] = dahirasData?.dahiras ?? []
+    const active   = dahiras.filter((d) => d.is_active).length
+    const inactive = dahiras.length - active
+
+    return (
+      <div className="space-y-8">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900">Tableau de bord global</h1>
+          <p className="mt-1 text-sm text-gray-500">Vue agrégée de toutes les dahiras · {formatDate(new Date().toISOString())}</p>
+        </div>
+
+        {/* KPIs globaux */}
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
+          {[
+            { label: 'Dahiras enregistrées', value: dahirasLoading ? '...' : String(dahiras.length), icon: Building2, color: 'text-emerald-600', bg: 'bg-emerald-50' },
+            { label: 'Dahiras actives',       value: dahirasLoading ? '...' : String(active),         icon: Globe,      color: 'text-blue-600',    bg: 'bg-blue-50'    },
+            { label: 'Dahiras inactives',     value: dahirasLoading ? '...' : String(inactive),       icon: Globe,      color: 'text-gray-500',    bg: 'bg-gray-100'   },
+          ].map(({ label, value, icon: Icon, color, bg }) => (
+            <Card key={label}>
+              <CardContent className="pt-6">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm font-medium text-gray-500">{label}</p>
+                    <p className="mt-1 text-3xl font-bold text-gray-900">{value}</p>
+                  </div>
+                  <div className={`rounded-xl p-3 ${bg}`}>
+                    <Icon className={`h-6 w-6 ${color}`} />
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+
+        {/* Liste des dahiras */}
+        <div>
+          <h2 className="text-base font-semibold text-gray-900 mb-4">Toutes les dahiras</h2>
+          {dahirasLoading ? (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {[1,2,3].map((i) => (
+                <div key={i} className="h-28 rounded-2xl bg-gray-100 animate-pulse" />
+              ))}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {dahiras.map((d) => (
+                <div key={d.id} className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm flex flex-col gap-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-semibold text-gray-900 truncate">{d.name}</p>
+                      <p className="text-xs text-gray-500">{[d.city, d.country].filter(Boolean).join(' · ')}</p>
+                    </div>
+                    <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                      d.is_active ? 'bg-emerald-100 text-emerald-700' : 'bg-gray-100 text-gray-500'
+                    }`}>
+                      {d.is_active ? 'Active' : 'Inactive'}
+                    </span>
+                  </div>
+                  <button
+                    onClick={() => setActiveDahira({
+                      id: d.id, name: d.name, city: d.city, slug: d.slug,
+                      country: d.country, phone: d.phone, email: d.email,
+                      is_active: d.is_active, tour_day: d.tour_day,
+                      default_tour_time: d.default_tour_time,
+                      reminders_24h_enabled: d.reminders_24h_enabled,
+                      reminders_2h_enabled: d.reminders_2h_enabled,
+                    })}
+                    className="flex items-center justify-center gap-2 h-9 w-full rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold transition-colors"
+                  >
+                    <Eye className="h-3.5 w-3.5" />
+                    Visualiser
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    )
+  }
 
   function formatAmount(n: number) {
     return new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'XOF', maximumFractionDigits: 0 }).format(n)
@@ -77,7 +169,7 @@ export default function DashboardPage() {
           Assalamu Alaikum, {me?.name?.split(' ')[0]} 👋
         </h1>
         <p className="mt-1 text-sm text-gray-500">
-          {me?.dahira?.name} · {me?.dahira?.city} · {formatDate(new Date().toISOString())}
+          {activeDahiraCtx ? `${activeDahiraCtx.name}${activeDahiraCtx.city ? ` · ${activeDahiraCtx.city}` : ''} · ` : ''}{formatDate(new Date().toISOString())}
         </p>
       </div>
 

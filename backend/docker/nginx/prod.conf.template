@@ -1,0 +1,35 @@
+# Production nginx (same container as php-fpm). ${PORT} is injected by envsubst at boot.
+# CORS is handled by Laravel (config/cors.php) — nginx only forwards.
+server {
+    listen      ${PORT};
+    server_name _;
+    root        /var/www/html/public;
+    index       index.php;
+
+    client_max_body_size 10M;
+
+    access_log  /dev/stdout;
+    error_log   /dev/stderr warn;
+
+    location / {
+        try_files $uri $uri/ /index.php?$query_string;
+    }
+
+    location ~ \.php$ {
+        fastcgi_pass   127.0.0.1:9000;
+        fastcgi_index  index.php;
+        fastcgi_param  SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
+        include        fastcgi_params;
+        fastcgi_read_timeout 120;
+    }
+
+    location ~ /\.(?!well-known) {
+        deny all;
+    }
+
+    location ~* \.(jpg|jpeg|png|gif|webp|ico|css|js|woff2)$ {
+        expires 30d;
+        add_header Cache-Control "public";
+        try_files $uri =404;
+    }
+}

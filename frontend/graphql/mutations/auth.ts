@@ -55,3 +55,9 @@ export const LOGOUT_MUTATION = gql`
     logout
   }
 `
+
+export const CHANGE_USER_PASSWORD = gql`
+  mutation ChangeUserPassword($user_id: ID!, $new_password: String!) {
+    changeUserPassword(user_id: $user_id, new_password: $new_password)
+  }
+`

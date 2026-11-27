@@ -10,6 +10,7 @@ import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useAuthStore } from '@/store/auth.store'
+import { useActiveDahiraId } from '@/hooks/useActiveDahira'
 import { GET_HOUSES } from '@/graphql/queries/families'
 import { CREATE_HOUSE, UPDATE_HOUSE, DELETE_HOUSE } from '@/graphql/mutations/families'
 import { House } from '@/types'
@@ -27,7 +28,7 @@ type HouseFormData = z.infer<typeof houseSchema>
 
 export default function MaisonsPage() {
   const { user } = useAuthStore()
-  const dahiraId = user?.dahira?.id
+  const dahiraId = useActiveDahiraId()
 
   const [search, setSearch] = useState('')
   const [isModalOpen, setIsModalOpen] = useState(false)

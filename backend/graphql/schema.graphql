@@ -13,6 +13,11 @@ type Query {
     # Dahira
     dahira(id: ID! @eq): Dahira @find @guard(with: ["sanctum"])
     dahiras: [Dahira!]! @all @guard(with: ["sanctum"])
+    dahiraUsers(dahira_id: ID! @eq): [User!]! @all @guard(with: ["sanctum"])
+
+    # Invitations (public — pas de @guard)
+    invitationInfo(token: String!): InvitationInfo!
+        @field(resolver: "App\\GraphQL\\Queries\\InvitationQuery@info")
 
     # Membres
     members(dahira_id: ID! @eq, is_active: Boolean @eq): [Member!]!
@@ -72,6 +77,14 @@ type Query {
     previewRebuild(dahira_id: ID!, from: Date!, weeks: Int!, mode: RebuildMode): RebuildPreview!
         @guard(with: ["sanctum"])
         @field(resolver: "App\\GraphQL\\Queries\\RotationEngineQuery@previewRebuild")
+
+    # Notifications
+    notifications(dahira_id: ID! @eq, channel: NotificationChannel @eq, status: NotificationStatus @eq): [Notification!]!
+        @paginate(defaultCount: 30) @guard(with: ["sanctum"])
+
+    notificationStats(dahira_id: ID!): NotificationStats!
+        @guard(with: ["sanctum"])
+        @field(resolver: "App\\GraphQL\\Queries\\NotificationQuery@stats")
 }
 
 # ─────────────────────────────────────────────────────────────
@@ -94,6 +107,22 @@ type Mutation {
 
     logout: Boolean! @guard(with: ["sanctum"])
         @field(resolver: "App\\GraphQL\\Mutations\\AuthMutation@logout")
+
+    changeUserPassword(user_id: ID!, new_password: String! @rules(apply: ["min:8"])): Boolean!
+        @guard(with: ["sanctum"])
+        @field(resolver: "App\\GraphQL\\Mutations\\ChangeUserPasswordMutation@handle")
+
+    # ── Invitations membres ──────────────────────────────────
+    generateInvitationLink(dahira_id: ID!): InvitationLinkPayload!
+        @guard(with: ["sanctum"])
+        @field(resolver: "App\\GraphQL\\Mutations\\MemberInvitationMutation@generateLink")
+
+    sendMemberInvitation(member_id: ID!, channel: NotificationChannel): InvitationLinkPayload!
+        @guard(with: ["sanctum"])
+        @field(resolver: "App\\GraphQL\\Mutations\\MemberInvitationMutation@sendInvitation")
+
+    registerViaInvitation(token: String!, input: RegisterViaInvitationInput!): AuthPayload!
+        @field(resolver: "App\\GraphQL\\Mutations\\MemberInvitationMutation@register")
 
     # ── Dahiras ──────────────────────────────────────────────
     createDahira(input: CreateDahiraInput! @spread): CreateDahiraPayload!
@@ -224,6 +253,17 @@ type Mutation {
     deleteEvent(id: ID!): DahiraEvent!
         @guard(with: ["sanctum"])
         @field(resolver: "App\\GraphQL\\Mutations\\EventMutation@delete")
+
+    # ── Notifications ────────────────────────────────────────
+    sendNotification(
+        dahira_id: ID!
+        audience: NotificationAudienceInput!
+        channel: NotificationChannel!
+        template: String!
+        custom_message: String
+    ): SendNotificationPayload!
+        @guard(with: ["sanctum"])
+        @field(resolver: "App\\GraphQL\\Mutations\\NotificationMutation@send")
 }
 
 # ─────────────────────────────────────────────────────────────
@@ -299,6 +339,10 @@ type Dahira {
     logo: String
     description: String
     is_active: Boolean!
+    tour_day: Int
+    default_tour_time: String
+    reminders_24h_enabled: Boolean!
+    reminders_2h_enabled: Boolean!
     members: [Member!]! @hasMany
     houses: [House!]! @hasMany
     rotations: [Rotation!]! @hasMany
@@ -337,6 +381,7 @@ type Member {
     is_active: Boolean!
     notes: String
     photo_url: String
+    account_status: MemberAccountStatus!
     availability_status: MemberAvailabilityStatus!
     absence_frequency: Int!
     priority_score: Float!
@@ -461,6 +506,12 @@ enum RotationStatus {
     headquarters
 }
 
+enum MemberAccountStatus {
+    pending
+    invited
+    active
+}
+
 enum MemberAvailabilityStatus {
     available
     unavailable
@@ -525,6 +576,7 @@ input CreateDahiraInput {
     email: String @rules(apply: ["nullable", "email"])
     description: String @rules(apply: ["nullable", "max:1000"])
     is_active: Boolean
+    tour_day: Int @rules(apply: ["nullable", "integer", "min:0", "max:6"])
     # Compte admin du Dahira
     admin_name: String @rules(apply: ["required", "min:2", "max:150"])
     admin_email: String @rules(apply: ["required", "email", "unique:users,email"])
@@ -539,6 +591,10 @@ input UpdateDahiraInput {
     email: String @rules(apply: ["nullable", "email"])
     description: String @rules(apply: ["nullable", "max:1000"])
     is_active: Boolean
+    tour_day: Int @rules(apply: ["nullable", "integer", "min:0", "max:6"])
+    default_tour_time: String @rules(apply: ["nullable", "date_format:H:i"])
+    reminders_24h_enabled: Boolean
+    reminders_2h_enabled: Boolean
 }
 
 input CreateMemberInput {
@@ -826,4 +882,107 @@ input RebuildPreviewInput {
     locked: [String!]
     preview: [RebuildPreviewItemInput!]!
     meta: RebuildMetaInput!
+}
+
+# ── Notifications — Enums ───────────────────────────────────────
+
+enum NotificationChannel {
+    whatsapp
+    sms
+}
+
+enum NotificationStatus {
+    pending
+    sent
+    delivered
+    failed
+}
+
+enum NotificationAudienceType {
+    all
+    rotation
+    house
+    custom
+}
+
+# ── Notifications — Types ───────────────────────────────────────
+
+type Notification {
+    id: ID!
+    dahira: Dahira! @belongsTo
+    member: Member @belongsTo
+    rotation: Rotation @belongsTo
+    channel: NotificationChannel!
+    template: String!
+    message: String!
+    status: NotificationStatus!
+    error: String
+    sent_at: DateTime
+    delivered_at: DateTime
+    created_at: DateTime!
+}
+
+type NotificationChannelStats {
+    channel: NotificationChannel!
+    sent: Int!
+    delivered: Int!
+    pending: Int!
+    failed: Int!
+}
+
+type NotificationStats {
+    channels: [NotificationChannelStats!]!
+    total_sent: Int!
+    total_failed: Int!
+}
+
+type SendNotificationPayload {
+    recipients_count: Int!
+    sent_count: Int!
+    failed_count: Int!
+    notifications: [Notification!]!
+}
+
+# ── Notifications — Inputs ──────────────────────────────────────
+
+input NotificationAudienceInput {
+    type: NotificationAudienceType!
+    rotation_id: ID
+    house_id: ID
+    member_ids: [ID!]
+}
+
+# ── Invitations — Types ─────────────────────────────────────────
+
+type InvitationInfo {
+    valid: Boolean!
+    reason: String
+    dahira_name: String
+    dahira_logo: String
+    member_id: ID
+    prefill_first_name: String
+    prefill_last_name: String
+    prefill_phone: String
+}
+
+type InvitationLinkPayload {
+    token: String!
+    url: String!
+    dahira_id: ID!
+    member_id: ID
+    expires_at: DateTime
+    sent: Boolean
+    send_error: String
+}
+
+# ── Invitations — Inputs ────────────────────────────────────────
+
+input RegisterViaInvitationInput {
+    first_name: String! @rules(apply: ["min:2", "max:100"])
+    last_name: String! @rules(apply: ["min:2", "max:100"])
+    email: String! @rules(apply: ["required", "email"])
+    phone: String @rules(apply: ["nullable", "regex:/^[+0-9\\s\\-]{7,20}$/"])
+    gender: Gender
+    profession: String @rules(apply: ["nullable", "max:100"])
+    password: String! @rules(apply: ["min:8"])
 }

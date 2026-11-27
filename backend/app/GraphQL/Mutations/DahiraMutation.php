@@ -10,7 +10,7 @@ use Illuminate\Support\Str;
 
 final class DahiraMutation
 {
-    public function create(null $root, array $args): Dahira
+    public function create(null $root, array $args): array
     {
         $baseSlug = Str::slug($args['name']);
         $slug = $baseSlug;
@@ -28,6 +28,7 @@ final class DahiraMutation
             'email'       => $args['email'] ?? null,
             'description' => $args['description'] ?? null,
             'is_active'   => $args['is_active'] ?? true,
+            'tour_day'    => $args['tour_day'] ?? null,
         ]);
 
         $admin = User::create([

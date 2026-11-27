@@ -23,6 +23,7 @@ class Member extends Model
         'gender', 'profession', 'joined_at',
         'is_active', 'notes', 'photo_url',
         'availability_status', 'absence_frequency', 'priority_score',
+        'account_status',
     ];
 
     protected $casts = [
@@ -60,6 +61,11 @@ class Member extends Model
     public function assignments(): HasMany
     {
         return $this->hasMany(Assignment::class);
+    }
+
+    public function invitations(): HasMany
+    {
+        return $this->hasMany(MemberInvitation::class);
     }
 
     public function getFullNameAttribute(): string

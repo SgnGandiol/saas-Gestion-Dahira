@@ -16,6 +16,10 @@ export const GET_ME = gql`
         email
         slug
         is_active
+        tour_day
+        default_tour_time
+        reminders_24h_enabled
+        reminders_2h_enabled
       }
     }
   }

@@ -13,6 +13,7 @@ export const GET_MEMBERS = gql`
         gender
         profession
         is_active
+        account_status
         joined_at
         availability_status
         absence_frequency
@@ -41,6 +42,23 @@ export const GET_MEMBERS = gql`
   }
 `
 
+export const GET_TEAM_MEMBERS = gql`
+  query GetTeamMembers($dahira_id: ID!) {
+    members(dahira_id: $dahira_id, first: 200, page: 1) {
+      data {
+        id
+        full_name
+        phone
+        user {
+          id
+          email
+          roles
+        }
+      }
+    }
+  }
+`
+
 export const GET_MEMBER = gql`
   query GetMember($id: ID!) {
     member(id: $id) {
@@ -53,6 +71,7 @@ export const GET_MEMBER = gql`
       gender
       profession
       is_active
+      account_status
       joined_at
       notes
       dahira {

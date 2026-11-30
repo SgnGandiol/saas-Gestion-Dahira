@@ -228,7 +228,7 @@ return [
 
     'security' => [
         'max_query_complexity' => env('LIGHTHOUSE_MAX_QUERY_COMPLEXITY', GraphQL\Validator\Rules\QueryComplexity::DISABLED),
-        'max_query_depth' => env('LIGHTHOUSE_MAX_QUERY_DEPTH', 10),
+        'max_query_depth' => (int) env('LIGHTHOUSE_MAX_QUERY_DEPTH', 10),
         'disable_introspection' => (bool) env('LIGHTHOUSE_SECURITY_DISABLE_INTROSPECTION', env('APP_ENV') === 'production')
             ? GraphQL\Validator\Rules\DisableIntrospection::ENABLED
             : GraphQL\Validator\Rules\DisableIntrospection::DISABLED,

@@ -1,5 +1,6 @@
 # ─────────────────────────────────────────────────────────────
-#  Production VPS (LWS) — utilisé avec Nginx + Certbot sur l'hôte
+#  Production VPS (LWS) — un seul domaine, Nginx + Certbot sur l'hôte
+#  (config Nginx : deploy/nginx/sgd.conf)
 #  Usage : docker compose -f docker-compose.prod.yml up -d --build
 #  Cache/sessions : base de données (pas de Redis, l'image n'a pas de client Redis)
 #  Prérequis : .env (racine) et backend/.env remplis (voir .env.prod.example)
@@ -24,8 +25,8 @@ services:
       DB_DATABASE: ${DB_DATABASE:-sgd}
       DB_USERNAME: ${DB_USERNAME:-sgd_user}
       DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD manquant dans .env}
-      APP_URL: https://${API_DOMAIN:?API_DOMAIN manquant dans .env}
-      FRONTEND_URL: https://${APP_DOMAIN:?APP_DOMAIN manquant dans .env}
+      APP_URL: https://${DOMAIN:?DOMAIN manquant dans .env}
+      FRONTEND_URL: https://${DOMAIN}
       PORT: 8080
     ports:
       - "127.0.0.1:8080:8080"   # accessible uniquement par le Nginx de l'hôte
@@ -52,8 +53,8 @@ services:
       DB_DATABASE: ${DB_DATABASE:-sgd}
       DB_USERNAME: ${DB_USERNAME:-sgd_user}
       DB_PASSWORD: ${DB_PASSWORD}
-      APP_URL: https://${API_DOMAIN}
-      FRONTEND_URL: https://${APP_DOMAIN}
+      APP_URL: https://${DOMAIN}
+      FRONTEND_URL: https://${DOMAIN}
     volumes:
       - storage_data:/var/www/html/storage/app
     networks:
@@ -68,7 +69,7 @@ services:
       dockerfile: Dockerfile
       target: production
       args:
-        NEXT_PUBLIC_GRAPHQL_URL: https://${API_DOMAIN}/graphql
+        NEXT_PUBLIC_GRAPHQL_URL: https://${DOMAIN}/graphql
     image: sgd-frontend:latest
     container_name: sgd_frontend
     restart: unless-stopped

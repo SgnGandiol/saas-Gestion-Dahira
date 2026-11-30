@@ -13,6 +13,9 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Derrière un reverse proxy (Nginx du VPS / Railway) : respecter X-Forwarded-Proto pour générer des URLs https
+        $middleware->trustProxies(at: '*');
+
         // Resolve tenant on every request (graphql + api)
         $middleware->append(ResolveTenantMiddleware::class);
     })

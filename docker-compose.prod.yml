@@ -1,0 +1,107 @@
+# ─────────────────────────────────────────────────────────────
+#  Production VPS (LWS) — utilisé avec Nginx + Certbot sur l'hôte
+#  Usage : docker compose -f docker-compose.prod.yml up -d --build
+#  Cache/sessions : base de données (pas de Redis, l'image n'a pas de client Redis)
+#  Prérequis : .env (racine) et backend/.env remplis (voir .env.prod.example)
+# ─────────────────────────────────────────────────────────────
+services:
+
+  # ── API Laravel (nginx + php-fpm, migrations au démarrage) ──
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: production
+    image: sgd-api:latest
+    container_name: sgd_api
+    restart: unless-stopped
+    env_file:
+      - ./backend/.env
+    environment:
+      DB_CONNECTION: pgsql
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_DATABASE: ${DB_DATABASE:-sgd}
+      DB_USERNAME: ${DB_USERNAME:-sgd_user}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD manquant dans .env}
+      APP_URL: https://${API_DOMAIN:?API_DOMAIN manquant dans .env}
+      FRONTEND_URL: https://${APP_DOMAIN:?APP_DOMAIN manquant dans .env}
+      PORT: 8080
+    ports:
+      - "127.0.0.1:8080:8080"   # accessible uniquement par le Nginx de l'hôte
+    volumes:
+      - storage_data:/var/www/html/storage/app   # uploads (photos membres…)
+    networks:
+      - sgd_network
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # ── Scheduler Laravel (rappels automatiques) ────────────────
+  scheduler:
+    image: sgd-api:latest
+    container_name: sgd_scheduler
+    restart: unless-stopped
+    command: ["scheduler"]
+    env_file:
+      - ./backend/.env
+    environment:
+      DB_CONNECTION: pgsql
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_DATABASE: ${DB_DATABASE:-sgd}
+      DB_USERNAME: ${DB_USERNAME:-sgd_user}
+      DB_PASSWORD: ${DB_PASSWORD}
+      APP_URL: https://${API_DOMAIN}
+      FRONTEND_URL: https://${APP_DOMAIN}
+    volumes:
+      - storage_data:/var/www/html/storage/app
+    networks:
+      - sgd_network
+    depends_on:
+      - api
+
+  # ── Frontend Next.js (standalone) ───────────────────────────
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      target: production
+      args:
+        NEXT_PUBLIC_GRAPHQL_URL: https://${API_DOMAIN}/graphql
+    image: sgd-frontend:latest
+    container_name: sgd_frontend
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3000:3000"
+    networks:
+      - sgd_network
+    depends_on:
+      - api
+
+  # ── PostgreSQL (non exposé) ─────────────────────────────────
+  db:
+    image: postgres:16-alpine
+    container_name: sgd_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_DATABASE:-sgd}
+      POSTGRES_USER: ${DB_USERNAME:-sgd_user}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks:
+      - sgd_network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-sgd_user} -d ${DB_DATABASE:-sgd}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  pgdata:
+  storage_data:
+
+networks:
+  sgd_network:
+    driver: bridge

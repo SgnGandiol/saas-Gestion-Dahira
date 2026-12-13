@@ -1489,3 +1489,106 @@ type ContributionAuthorStat {
     updated_count: Int!
     cancelled_count: Int!
 }
+
+# ─────────────────────────────────────────────────────────────
+#  Agenda du dahira : tours, événements, Ziar, fêtes religieuses, rendez-vous
+# ─────────────────────────────────────────────────────────────
+
+extend type Query {
+    "Agenda du dahira sur une période (maximum 400 jours)."
+    agenda(dahira_id: ID!, from: Date!, to: Date!): [AgendaItem!]!
+        @guard(with: ["sanctum"])
+        @field(resolver: "App\\GraphQL\\Agenda\\AgendaResolver@agenda")
+
+    "Agenda de l'espace membre (sans données internes)."
+    myAgenda(from: Date!, to: Date!): [AgendaItem!]!
+        @guard(with: ["member"])
+        @field(resolver: "App\\GraphQL\\Agenda\\AgendaResolver@myAgenda")
+}
+
+extend type Mutation {
+    createAgendaEntry(input: AgendaEntryInput!): AgendaEntry!
+        @guard(with: ["sanctum"])
+        @field(resolver: "App\\GraphQL\\Agenda\\AgendaResolver@createEntry")
+
+    updateAgendaEntry(id: ID!, input: AgendaEntryUpdateInput!): AgendaEntry!
+        @guard(with: ["sanctum"])
+        @field(resolver: "App\\GraphQL\\Agenda\\AgendaResolver@updateEntry")
+
+    deleteAgendaEntry(id: ID!): Boolean!
+        @guard(with: ["sanctum"])
+        @field(resolver: "App\\GraphQL\\Agenda\\AgendaResolver@deleteEntry")
+
+    "Confirme ou corrige la date d'une fête pour une année hégirienne (à 3 jours au plus de la date estimée)."
+    confirmReligiousDate(dahira_id: ID!, feast: String!, hijri_year: Int!, date: Date!): AgendaItem!
+        @guard(with: ["sanctum"])
+        @field(resolver: "App\\GraphQL\\Agenda\\AgendaResolver@confirmFeast")
+
+    "Revient à la date estimée."
+    resetReligiousDate(dahira_id: ID!, feast: String!, hijri_year: Int!): AgendaItem!
+        @guard(with: ["sanctum"])
+        @field(resolver: "App\\GraphQL\\Agenda\\AgendaResolver@resetFeast")
+}
+
+input AgendaEntryInput {
+    dahira_id: ID!
+    title: String! @rules(apply: ["required", "string", "min:2", "max:150"])
+    starts_on: Date!
+    "HH:MM"
+    start_time: String
+    location: String @rules(apply: ["nullable", "string", "max:200"])
+    description: String @rules(apply: ["nullable", "string", "max:2000"])
+}
+
+input AgendaEntryUpdateInput {
+    title: String! @rules(apply: ["required", "string", "min:2", "max:150"])
+    starts_on: Date!
+    start_time: String
+    location: String @rules(apply: ["nullable", "string", "max:200"])
+    description: String @rules(apply: ["nullable", "string", "max:2000"])
+}
+
+type AgendaEntry {
+    id: ID!
+    title: String!
+    starts_on: Date!
+    start_time: String
+    location: String
+    description: String
+}
+
+enum AgendaKind {
+    "Tour hebdomadaire"
+    tour
+    "Événement (à sa date limite)"
+    event
+    "Ziar annuel"
+    ziar
+    "Début des cotisations du Ziar"
+    ziar_start
+    "Fête religieuse"
+    feast
+    "Rendez-vous du bureau"
+    entry
+}
+
+type AgendaItem {
+    "Identifiant stable : <kind>:<id>, ou feast:<clé>:<année hégirienne>."
+    id: String!
+    kind: AgendaKind!
+    ref_id: ID
+    date: Date!
+    time: String
+    title: String!
+    subtitle: String
+    location: String
+    description: String
+    color: String!
+    "Fête dont la date n'a pas été confirmée par le bureau."
+    estimated: Boolean!
+    "Espace membre : tour chez lui ou dont il est responsable."
+    mine: Boolean!
+    feast: String
+    hijri_year: Int
+    estimated_date: Date
+}

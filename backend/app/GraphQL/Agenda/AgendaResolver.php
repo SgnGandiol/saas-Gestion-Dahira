@@ -3,6 +3,7 @@
 namespace App\GraphQL\Agenda;
 
 use App\Models\AgendaEntry;
+use App\Models\Contribution;
 use App\Models\Dahira;
 use App\Models\DahiraEvent;
 use App\Models\Member;
@@ -14,6 +15,7 @@ use App\Services\ReligiousCalendar;
 use Carbon\CarbonImmutable;
 use GraphQL\Error\Error;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -84,12 +86,9 @@ final class AgendaResolver
     public function confirmFeast(null $root, array $args): array
     {
         $this->assertFeast($args['feast']);
-        $estimated = ReligiousCalendar::estimate($args['feast'], (int) $args['hijri_year']);
         $date = CarbonImmutable::parse($args['date']);
-        if (abs($estimated->diffInDays($date, false)) > 3) {
-            throw ValidationException::withMessages(['date' => 'Date trop éloignée de la date estimée ('.$estimated->format('d/m/Y').').']);
-        }
 
+        // Toute date est acceptée : l'annonce officielle prime sur le calcul
         ReligiousDate::updateOrCreate(
             ['dahira_id' => (int) $args['dahira_id'], 'feast' => $args['feast'], 'hijri_year' => (int) $args['hijri_year']],
             ['date' => $date->toDateString(), 'confirmed_by' => Auth::guard('sanctum')->id()],
@@ -105,6 +104,108 @@ final class AgendaResolver
             ->where('feast', $args['feast'])->where('hijri_year', (int) $args['hijri_year'])->delete();
 
         return $this->feastItem((int) $args['dahira_id'], $args['feast'], (int) $args['hijri_year']);
+    }
+
+    // ── Changer la date d'un élément ─────────────────────────────
+
+    /**
+     * Déplace un élément de l'agenda à une autre date, selon son type :
+     * rendez-vous (durée conservée), événement (date limite), tour (sauf s'il est fait ;
+     * ses cotisations suivent la nouvelle date), Ziar / démarrage, fête (date confirmée).
+     */
+    public function move(null $root, array $args): bool
+    {
+        $dahiraId = (int) $args['dahira_id'];
+        $date     = CarbonImmutable::parse($args['date'])->startOfDay();
+        $parts    = explode(':', (string) $args['id']);
+        $kind     = $parts[0] ?? '';
+        $ref      = $parts[1] ?? '';
+
+        switch ($kind) {
+            case 'entry':
+                $e = $this->owned(AgendaEntry::findOrFail($ref), $dahiraId);
+                $shift = $e->starts_on->diffInDays($date, false);
+                $e->update([
+                    'starts_on' => $date->toDateString(),
+                    'ends_on'   => $e->ends_on ? $e->ends_on->copy()->addDays($shift)->toDateString() : null,
+                ]);
+                break;
+
+            case 'event':
+                $this->owned(DahiraEvent::findOrFail($ref), $dahiraId)->update(['deadline' => $date->toDateString()]);
+                break;
+
+            case 'tour':
+                $this->moveTour($this->owned(Rotation::findOrFail($ref), $dahiraId), $date);
+                break;
+
+            case 'ziar':
+            case 'ziar_start':
+                $d = Dahira::findOrFail($dahiraId);
+                $start = $kind === 'ziar_start' ? $date : $d->ziar_start_date;
+                $end   = $kind === 'ziar' ? $date : $d->ziar_date;
+                if ($start && $end && CarbonImmutable::parse($start)->gt(CarbonImmutable::parse($end))) {
+                    throw ValidationException::withMessages(['date' => 'Le début des cotisations doit précéder le Ziar.']);
+                }
+                $d->update([$kind === 'ziar' ? 'ziar_date' : 'ziar_start_date' => $date->toDateString()]);
+                break;
+
+            case 'feast':
+                $this->confirmFeast(null, ['dahira_id' => $dahiraId, 'feast' => $ref, 'hijri_year' => (int) ($parts[2] ?? 0), 'date' => $date->toDateString()]);
+                break;
+
+            default:
+                throw new Error('Élément inconnu.');
+        }
+
+        return true;
+    }
+
+    private function moveTour(Rotation $r, CarbonImmutable $date): void
+    {
+        if ($r->status === 'completed') {
+            throw new Error('Un tour déjà fait ne peut pas être déplacé.');
+        }
+        if ($r->status === 'cancelled') {
+            throw new Error('Ce tour est annulé.');
+        }
+        $old = $r->scheduled_date->toDateString();
+        $new = $date->toDateString();
+        if ($old === $new) {
+            return;
+        }
+        $taken = Rotation::withoutGlobalScope(TenantScope::class)
+            ->where('dahira_id', $r->dahira_id)
+            ->whereDate('scheduled_date', $new)
+            ->where('status', '!=', 'cancelled')
+            ->where('id', '!=', $r->id)
+            ->exists();
+        if ($taken) {
+            throw new Error('Un tour est déjà prévu à cette date.');
+        }
+
+        DB::transaction(function () use ($r, $old, $new) {
+            $r->update(['scheduled_date' => $new]);
+
+            // Les cotisations de la semaine de ce tour suivent sa nouvelle date (journalisé)
+            Contribution::withoutGlobalScope(TenantScope::class)
+                ->where('dahira_id', $r->dahira_id)
+                ->where('type', 'cotisation')
+                ->whereNull('event_id')
+                ->where('period', $old)
+                ->get()
+                ->each(fn (Contribution $c) => $c->update(['period' => $new]));
+        });
+    }
+
+    /** L'élément trouvé (TenantScope) doit appartenir au dahira indiqué. */
+    private function owned($model, int $dahiraId)
+    {
+        if ((int) $model->dahira_id !== $dahiraId) {
+            throw new Error('Élément introuvable.');
+        }
+
+        return $model;
     }
 
     // ── internes ─────────────────────────────────────────────────
@@ -140,6 +241,8 @@ final class AgendaResolver
             $mine  = $viewer !== null && (($viewer->house_id && $r->house_id === $viewer->house_id) || $r->member_id === $viewer->id);
             $name  = $house?->label ?: ($viewer ? ($house?->neighborhood ?: 'maison') : $house?->address);
             $items[] = $this->item('tour', $r->id, $r->scheduled_date, 'Tour — '.($name ?? 'maison'), [
+                'subtitle' => $r->status === 'completed' ? 'Tour fait' : null,
+                'movable'  => $r->status !== 'completed',
                 'time'     => $tourTime,
                 'location' => ($viewer === null || $mine) ? $house?->address : null,
                 'mine'     => $mine,
@@ -167,14 +270,20 @@ final class AgendaResolver
             $items[] = $this->item('ziar_start', $dahira->id, $dahira->ziar_start_date, 'Début des cotisations du Ziar');
         }
 
-        // Rendez-vous du bureau
+        // Rendez-vous du bureau (y compris ceux sur plusieurs jours qui chevauchent la période)
         $entries = AgendaEntry::withoutGlobalScope(TenantScope::class)
             ->where('dahira_id', $dahira->id)
-            ->whereBetween('starts_on', [$f, $t])
+            ->where('starts_on', '<=', $t)
+            ->where(fn ($q) => $q->where('starts_on', '>=', $f)->orWhere('ends_on', '>=', $f))
             ->get();
         foreach ($entries as $e) {
             $items[] = $this->item('entry', $e->id, $e->starts_on, $e->title, [
-                'time' => $e->start_time, 'location' => $e->location, 'description' => $e->description,
+                'end_date'    => $e->ends_on?->toDateString(),
+                'entry_type'  => $e->entry_type,
+                'time'        => $e->start_time,
+                'location'    => $e->location,
+                'description' => $e->description,
+                'color'       => $e->color ?: self::COLORS['entry'],
             ]);
         }
 
@@ -206,6 +315,9 @@ final class AgendaResolver
             'feast'          => null,
             'hijri_year'     => null,
             'estimated_date' => null,
+            'end_date'       => null,
+            'entry_type'     => null,
+            'movable'        => true,
             ...$extra,
         ];
     }
@@ -227,14 +339,14 @@ final class AgendaResolver
 
     private function feastItem(int $dahiraId, string $feast, int $year): array
     {
-        $estimated = ReligiousCalendar::estimate($feast, $year);
-        $found = ReligiousCalendar::between($estimated->subDays(5), $estimated->addDays(5), $this->confirmed($dahiraId));
-        foreach ($found as $f) {
-            if ($f['feast'] === $feast && $f['hijri_year'] === $year) {
-                return $this->feastToItem($f);
-            }
-        }
-        throw new Error('Fête introuvable.');
+        [$label, , , $details] = ReligiousCalendar::FEASTS[$feast];
+        $estimated = ReligiousCalendar::estimate($feast, $year)->toDateString();
+        $confirmed = $this->confirmed($dahiraId)["$feast:$year"] ?? null;
+
+        return $this->feastToItem([
+            'feast' => $feast, 'label' => $label, 'details' => $details, 'hijri_year' => $year,
+            'date' => $confirmed ?? $estimated, 'estimated' => $confirmed === null, 'estimated_date' => $estimated,
+        ]);
     }
 
     /** @return array<string, string> « clé:année » => date confirmée */
@@ -254,9 +366,25 @@ final class AgendaResolver
             throw ValidationException::withMessages(['start_time' => 'Heure invalide (format HH:MM).']);
         }
 
+        $type = $input['entry_type'] ?? 'autre';
+        if (! in_array($type, AgendaEntry::TYPES, true)) {
+            throw ValidationException::withMessages(['entry_type' => 'Type de rendez-vous inconnu.']);
+        }
+        $color = $input['color'] ?? null;
+        if ($color !== null && $color !== '' && ! preg_match('/^#[0-9a-fA-F]{6}$/', $color)) {
+            throw ValidationException::withMessages(['color' => 'Couleur invalide (#RRGGBB).']);
+        }
+        $ends = $input['ends_on'] ?? null;
+        if ($ends && $ends < $input['starts_on']) {
+            throw ValidationException::withMessages(['ends_on' => 'La date de fin doit être après la date de début.']);
+        }
+
         return [
             'title'       => trim($input['title']),
+            'entry_type'  => $type,
+            'color'       => $color ?: null,
             'starts_on'   => $input['starts_on'],
+            'ends_on'     => $ends && $ends !== $input['starts_on'] ? $ends : null,
             'start_time'  => $time ?: null,
             'location'    => isset($input['location']) && trim($input['location']) !== '' ? trim($input['location']) : null,
             'description' => isset($input['description']) && trim($input['description']) !== '' ? trim($input['description']) : null,

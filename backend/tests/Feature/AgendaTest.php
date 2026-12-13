@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Auth\MemberDeviceAuthenticator;
+use App\Models\Contribution;
 use App\Models\Dahira;
 use App\Models\DahiraEvent;
 use App\Models\House;
@@ -64,6 +65,7 @@ class AgendaTest extends TestCase
         $this->assertSame('2025-08-13', ReligiousCalendar::estimate('magal_touba', 1447)->toDateString());
         $this->assertSame('2025-06-07', ReligiousCalendar::estimate('tabaski', 1446)->toDateString());
         $this->assertSame('2025-03-31', ReligiousCalendar::estimate('korite', 1446)->toDateString());
+        $this->assertSame('2027-01-05', ReligiousCalendar::estimate('kazu_rajab', 1448)->toDateString());
     }
 
     public function test_agenda_merges_everything_in_date_order(): void
@@ -103,8 +105,9 @@ class AgendaTest extends TestCase
         $magal = collect($this->agenda($this->admin, '2027-07-01', '2027-07-31'))->firstWhere('kind', 'feast');
         $this->assertSame(['2027-07-24', 'Date confirmée'], [$magal['date'], $magal['subtitle']]);
 
-        // Garde-fous : date trop éloignée, fête inconnue, rôle membre, autre dahira
-        $this->assertStringContainsString('trop éloignée', $confirm('2027-08-10')->json('errors.0.message') ?? json_encode($confirm('2027-08-10')->json('errors')));
+        // Toute date est acceptée (annonce officielle) ; garde-fous : fête inconnue, rôle membre, autre dahira
+        $this->assertNull($confirm('2027-08-10')->json('errors'));
+        $this->assertNull($confirm('2027-07-24')->json('errors'));
         $this->assertNotEmpty($this->gql($this->admin, "mutation { confirmReligiousDate(dahira_id: {$this->dahira->id}, feast: \"noel\", hijri_year: 1449, date: \"2027-07-24\") { id } }")->json('errors'));
         $this->assertNotEmpty($confirm('2027-07-22', $this->user('membre'))->json('errors'));
         $other = Dahira::create(['name' => 'Autre', 'slug' => 'autre', 'is_active' => true]);
@@ -158,6 +161,81 @@ class AgendaTest extends TestCase
         $this->assertSame('Unauthenticated.', $this->postJson('/graphql', ['query' => '{ myAgenda(from: "2027-07-01", to: "2027-07-31") { id } }'])->json('errors.0.message'));
     }
 
+    public function test_multi_day_entry_with_type_and_color(): void
+    {
+        $r = $this->gql($this->admin, "mutation { createAgendaEntry(input: { dahira_id: {$this->dahira->id}, title: \"Séminaire\",
+            starts_on: \"2027-06-28\", ends_on: \"2027-07-02\", entry_type: \"conference\", color: \"#ff0000\" }) { id entry_type color ends_on } }");
+        $this->assertNull($r->json('errors'), json_encode($r->json('errors')));
+        $this->assertSame(['conference', '#ff0000', '2027-07-02'], [
+            $r->json('data.createAgendaEntry.entry_type'), $r->json('data.createAgendaEntry.color'), $r->json('data.createAgendaEntry.ends_on'),
+        ]);
+
+        // Commencé avant la période, il apparaît quand même
+        $item = collect($this->agenda($this->admin, '2027-07-01', '2027-07-31', 'end_date entry_type color'))->firstWhere('kind', 'entry');
+        $this->assertSame(['2027-06-28', '2027-07-02', 'conference', '#ff0000'], [$item['date'], $item['end_date'], $item['entry_type'], $item['color']]);
+
+        foreach (['ends_on: \"2027-06-01\"', 'entry_type: \"fete\"', 'color: \"rouge\"'] as $bad) {
+            $this->assertNotEmpty($this->gql($this->admin, "mutation { createAgendaEntry(input: { dahira_id: {$this->dahira->id}, title: \"X1\", starts_on: \"2027-06-28\", $bad }) { id } }")->json('errors'), $bad);
+        }
+    }
+
+    public function test_move_any_item(): void
+    {
+        $move = fn (string $id, string $date, ?User $as = null) => $this->gql($as ?? $this->admin,
+            "mutation { moveAgendaItem(dahira_id: {$this->dahira->id}, id: \"$id\", date: \"$date\") }");
+        $ok = function (string $id, string $date) use ($move) {
+            $r = $move($id, $date);
+            $this->assertNull($r->json('errors'), "$id → $date : ".json_encode($r->json('errors')));
+        };
+
+        // Rendez-vous sur plusieurs jours : la durée est conservée
+        $r = $this->gql($this->admin, "mutation { createAgendaEntry(input: { dahira_id: {$this->dahira->id}, title: \"Séminaire\", starts_on: \"2027-07-01\", ends_on: \"2027-07-03\" }) { id } }");
+        $entry = $r->json('data.createAgendaEntry.id');
+        $ok("entry:$entry", '2027-07-10');
+        $this->assertSame(['2027-07-10', '2027-07-12'], [
+            substr((string) DB::table('agenda_entries')->value('starts_on'), 0, 10), substr((string) DB::table('agenda_entries')->value('ends_on'), 0, 10),
+        ]);
+
+        // Événement : date limite
+        $event = DB::table('events')->value('id');
+        $ok("event:$event", '2027-07-21');
+        $this->assertSame('2027-07-21', substr((string) DB::table('events')->value('deadline'), 0, 10));
+
+        // Tour prévu : déplacé, ses cotisations suivent ; tour fait ou date occupée : refusé
+        $tour = DB::table('rotations')->where('scheduled_date', 'like', '2027-07-11%')->value('id');
+        Contribution::withoutGlobalScopes()->create([
+            'dahira_id' => $this->dahira->id, 'member_id' => $this->awa, 'type' => 'cotisation',
+            'amount' => 400, 'paid_at' => '2027-07-05', 'period' => '2027-07-11', 'status' => 'paid',
+        ]);
+        $this->assertStringContainsString('déjà prévu', $move("tour:$tour", '2027-07-18')->json('errors.0.message'));
+        $ok("tour:$tour", '2027-07-12');
+        $this->assertSame('2027-07-12', substr((string) DB::table('contributions')->value('period'), 0, 10));
+        $this->assertSame(1, DB::table('contribution_audits')->where('action', 'updated')->count());
+
+        DB::table('rotations')->where('id', $tour)->update(['status' => 'completed']);
+        $this->assertStringContainsString('déjà fait', $move("tour:$tour", '2027-07-13')->json('errors.0.message'));
+        $done = collect($this->agenda($this->admin, '2027-07-01', '2027-07-31', 'movable'))->firstWhere('id', "tour:$tour");
+        $this->assertFalse($done['movable']);
+
+        // Ziar et début des cotisations, dans l'ordre
+        $ok("ziar_start:{$this->dahira->id}", '2027-07-01');
+        $this->assertNotEmpty($move("ziar_start:{$this->dahira->id}", '2027-09-01')->json('errors'));
+        $ok("ziar:{$this->dahira->id}", '2027-09-05');
+        $this->assertSame(['2027-07-01', '2027-09-05'], [$this->dahira->fresh()->ziar_start_date->toDateString(), $this->dahira->fresh()->ziar_date->toDateString()]);
+
+        // Fête : n'importe quelle date
+        $ok('feast:kazu_rajab:1448', '2027-01-05');
+        $this->assertSame('2027-01-05', substr((string) DB::table('religious_dates')->value('date'), 0, 10));
+
+        // Membre ou autre dahira : refusé
+        $this->assertNotEmpty($move("event:$event", '2027-07-25', $this->user('membre'))->json('errors'));
+        $other = Dahira::create(['name' => 'Autre', 'slug' => 'autre', 'is_active' => true]);
+        $outsider = User::factory()->create(['dahira_id' => $other->id]);
+        $outsider->assignRole('admin');
+        $this->assertNotEmpty($move("event:$event", '2027-07-25', $outsider)->json('errors'));
+        $this->assertSame('2027-07-21', substr((string) DB::table('events')->value('deadline'), 0, 10));
+    }
+
     // ── helpers ──────────────────────────────────────────────────
 
     private function entry(string $title, string $date, ?string $time, ?string $location): int
@@ -170,9 +248,9 @@ class AgendaTest extends TestCase
         return (int) $r->json('data.createAgendaEntry.id');
     }
 
-    private function agenda(User $as, string $from, string $to): array
+    private function agenda(User $as, string $from, string $to, string $extra = ''): array
     {
-        $r = $this->gql($as, "{ agenda(dahira_id: {$this->dahira->id}, from: \"$from\", to: \"$to\") { ".self::FIELDS.' } }');
+        $r = $this->gql($as, "{ agenda(dahira_id: {$this->dahira->id}, from: \"$from\", to: \"$to\") { ".self::FIELDS." $extra } }");
         $this->assertNull($r->json('errors'), json_encode($r->json('errors')));
 
         return $r->json('data.agenda');

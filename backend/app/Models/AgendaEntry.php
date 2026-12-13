@@ -13,7 +13,11 @@ class AgendaEntry extends Model
         static::addGlobalScope(new TenantScope());
     }
 
-    protected $fillable = ['dahira_id', 'title', 'starts_on', 'start_time', 'location', 'description', 'created_by'];
+    public const TYPES = ['reunion', 'kourel', 'conference', 'autre'];
 
-    protected $casts = ['starts_on' => 'date:Y-m-d'];
+    protected $fillable = [
+        'dahira_id', 'title', 'entry_type', 'color', 'starts_on', 'ends_on', 'start_time', 'location', 'description', 'created_by',
+    ];
+
+    protected $casts = ['starts_on' => 'date:Y-m-d', 'ends_on' => 'date:Y-m-d'];
 }

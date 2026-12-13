@@ -22,7 +22,8 @@ final class ReligiousCalendar
         'tamkharit'   => ['Tamkharit (Achoura)', 1, 10, '10 Muharram'],
         'magal_touba' => ['Grand Magal de Touba', 2, 18, '18 Safar — départ de Cheikh Ahmadou Bamba en exil'],
         'gamou'       => ['Gamou (Maouloud)', 3, 12, '12 Rabi al-Awwal — la veillée a lieu la nuit précédente'],
-        'kazu_rajab'  => ['Kazu Rajab', 7, 1, '1er Rajab'],
+        // Célébrée au Sénégal fin Rajab (ex. 5 janvier 2027 = 26 Rajab 1448 + décalage sénégalais)
+        'kazu_rajab'  => ['Kazu Rajab', 7, 26, 'Fin Rajab — Serigne Fallou Mbacké'],
         'ramadan'     => ['Début du Ramadan', 9, 1, '1er Ramadan'],
         'korite'      => ['Korité', 10, 1, '1er Shawwal — fin du Ramadan'],
         'tabaski'     => ['Tabaski', 12, 10, '10 Dhul-Hijja'],

@@ -1545,10 +1545,18 @@ extend type Mutation {
         @guard(with: ["sanctum"])
         @field(resolver: "App\\GraphQL\\Agenda\\AgendaResolver@deleteEntry")
 
-    "Confirme ou corrige la date d'une fête pour une année hégirienne (à 3 jours au plus de la date estimée)."
+    "Confirme ou corrige la date d'une fête pour une année hégirienne (toute date)."
     confirmReligiousDate(dahira_id: ID!, feast: String!, hijri_year: Int!, date: Date!): AgendaItem!
         @guard(with: ["sanctum"])
         @field(resolver: "App\\GraphQL\\Agenda\\AgendaResolver@confirmFeast")
+
+    """
+    Change la date d'un élément de l'agenda (id AgendaItem) : rendez-vous, événement (date limite),
+    tour non fait (ses cotisations suivent), Ziar / début des cotisations, fête.
+    """
+    moveAgendaItem(dahira_id: ID!, id: String!, date: Date!): Boolean!
+        @guard(with: ["sanctum"])
+        @field(resolver: "App\\GraphQL\\Agenda\\AgendaResolver@move")
 
     "Revient à la date estimée."
     resetReligiousDate(dahira_id: ID!, feast: String!, hijri_year: Int!): AgendaItem!
@@ -1560,6 +1568,12 @@ input AgendaEntryInput {
     dahira_id: ID!
     title: String! @rules(apply: ["required", "string", "min:2", "max:150"])
     starts_on: Date!
+    "reunion, kourel, conference, autre"
+    entry_type: String
+    "#RRGGBB"
+    color: String
+    "Fin d'un rendez-vous sur plusieurs jours."
+    ends_on: Date
     "HH:MM"
     start_time: String
     location: String @rules(apply: ["nullable", "string", "max:200"])
@@ -1569,6 +1583,12 @@ input AgendaEntryInput {
 input AgendaEntryUpdateInput {
     title: String! @rules(apply: ["required", "string", "min:2", "max:150"])
     starts_on: Date!
+    "reunion, kourel, conference, autre"
+    entry_type: String
+    "#RRGGBB"
+    color: String
+    "Fin d'un rendez-vous sur plusieurs jours."
+    ends_on: Date
     start_time: String
     location: String @rules(apply: ["nullable", "string", "max:200"])
     description: String @rules(apply: ["nullable", "string", "max:2000"])
@@ -1577,7 +1597,10 @@ input AgendaEntryUpdateInput {
 type AgendaEntry {
     id: ID!
     title: String!
+    entry_type: String!
+    color: String
     starts_on: Date!
+    ends_on: Date
     start_time: String
     location: String
     description: String
@@ -1617,6 +1640,12 @@ type AgendaItem {
     feast: String
     hijri_year: Int
     estimated_date: Date
+    "Dernier jour d'un rendez-vous sur plusieurs jours."
+    end_date: Date
+    "Type d'un rendez-vous (reunion, kourel, conference, autre)."
+    entry_type: String
+    "Date modifiable (faux pour un tour déjà fait)."
+    movable: Boolean!
 }
 
 # ─────────────────────────────────────────────────────────────

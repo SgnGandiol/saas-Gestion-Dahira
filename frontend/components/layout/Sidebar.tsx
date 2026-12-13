@@ -15,6 +15,7 @@ import {
   X,
   Tag,
   MessageCircle,
+  CalendarDays,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/store/auth.store'
@@ -31,6 +32,7 @@ const navItems = [
   { href: '/dashboard/categories',  label: 'Catégories',      icon: Tag },
   { href: '/dashboard/maisons',     label: 'Maisons',         icon: Home },
   { href: '/dashboard/rotations',   label: 'Tours',           icon: RotateCcw },
+  { href: '/dashboard/agenda',      label: 'Agenda',          icon: CalendarDays },
   { href: '/dashboard/finance',     label: 'Finance',         icon: DollarSign },
   { href: '/dashboard/assignments', label: 'Tâches',          icon: ClipboardList },
   { href: '/dashboard/notifications', label: 'Notifications', icon: MessageCircle },

@@ -18,6 +18,7 @@ import { GET_MEMBERS } from '@/graphql/queries/members'
 import { GET_ROTATIONS } from '@/graphql/queries/rotations'
 import { GET_EVENTS, GET_EVENT_CONTRIBUTIONS } from '@/graphql/queries/events'
 import { EventTransportPanel } from '@/components/finance/EventTransportPanel'
+import { ZiarTransportPanel, type ZiarTransportEvent } from '@/components/finance/ZiarTransportPanel'
 import { EventStatsPanel } from '@/components/finance/EventStatsPanel'
 import { ZiarStatsPanel } from '@/components/finance/ZiarStatsPanel'
 import { RECORD_CONTRIBUTION, CREATE_EXPENSE } from '@/graphql/mutations/finance'
@@ -1150,10 +1151,20 @@ function ZiarAnnuelTab({ contributions, rotations, dahiraId }: {
   const sorted = [...cotisations].sort((a, b) =>
     new Date(b.paid_at).getTime() - new Date(a.paid_at).getTime()
   )
+  const [transportEvent, setTransportEvent] = useState<ZiarTransportEvent | null>(null)
 
   return (
     <div className="space-y-4">
       {dahiraId && <ZiarStatsPanel dahiraId={dahiraId} />}
+      {dahiraId && <ZiarTransportPanel dahiraId={dahiraId} onManage={setTransportEvent} />}
+      {transportEvent && (
+        <EventPaymentDrawer
+          event={transportEvent}
+          dahiraId={dahiraId}
+          onClose={() => setTransportEvent(null)}
+          onSaved={() => setTransportEvent(null)}
+        />
+      )}
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <StatCard icon="" label="Total caisse" value={formatAmount(totalZiar)} color="text-amber-600" />
@@ -1677,7 +1688,9 @@ function EventPaymentDrawer({ event, dahiraId, onClose, onSaved, onRefresh }: {
   const [paying, setPaying]       = useState<Record<string, boolean>>({})
   const [search, setSearch]       = useState('')
   const hasTransport = (event.transport_amounts?.length ?? 0) > 0
-  const [tab, setTab] = useState<'cotisation' | 'transport'>('cotisation')
+  // Événement de transport pur (ex. Transport Ziar) : pas d'onglet Cotisation
+  const transportOnly = hasTransport && (event.category_amounts?.length ?? 0) === 0
+  const [tab, setTab] = useState<'cotisation' | 'transport'>(transportOnly ? 'transport' : 'cotisation')
 
   function getExpectedAmt(m: any): number {
     return catAmountMap[m.category?.id] ?? 0
@@ -1778,7 +1791,7 @@ function EventPaymentDrawer({ event, dahiraId, onClose, onSaved, onRefresh }: {
             <button onClick={onClose} className="text-gray-400 hover:text-gray-600"><X className="h-5 w-5" /></button>
           </div>
 
-          {hasTransport && (
+          {hasTransport && !transportOnly && (
             <div className="mb-3 grid grid-cols-2 gap-1 rounded-lg bg-gray-100 p-1">
               {(['cotisation', 'transport'] as const).map(t => (
                 <button key={t} onClick={() => { setTab(t); setActiveId(null) }}

@@ -96,3 +96,26 @@ export interface EventTransport {
   categories: TransportCategoryStat[]
   members: TravelerRow[]
 }
+
+const ZIAR_TRANSPORT_EVENT_FIELDS = `
+  id name type color deadline status description target_amount total_collected transport_collected
+  category_amounts { id amount category { id name label color } }
+  transport_amounts { id amount category { id name label color } }
+`
+
+/** Événement porteur du transport du Ziar annuel (null tant qu'il n'est pas configuré). */
+export const GET_ZIAR_TRANSPORT = gql`
+  query GetZiarTransport($dahira_id: ID!) {
+    dahira(id: $dahira_id) {
+      id
+      ziar_date
+      ziar_transport_event { ${ZIAR_TRANSPORT_EVENT_FIELDS} }
+    }
+  }
+`
+
+export const CONFIGURE_ZIAR_TRANSPORT = gql`
+  mutation ConfigureZiarTransport($dahira_id: ID!, $transport_amounts: [EventCategoryAmountInput!]!) {
+    configureZiarTransport(dahira_id: $dahira_id, transport_amounts: $transport_amounts) { ${ZIAR_TRANSPORT_EVENT_FIELDS} }
+  }
+`

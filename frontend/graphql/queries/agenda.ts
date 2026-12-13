@@ -2,7 +2,7 @@ import { gql } from '@apollo/client'
 
 const ITEM = `
   id kind ref_id date time title subtitle location description color
-  estimated mine feast hijri_year estimated_date
+  estimated mine feast hijri_year estimated_date end_date entry_type movable
 `
 
 export const GET_AGENDA = gql`
@@ -47,6 +47,12 @@ export const RESET_RELIGIOUS_DATE = gql`
   }
 `
 
+export const MOVE_AGENDA_ITEM = gql`
+  mutation MoveAgendaItem($dahira_id: ID!, $id: String!, $date: Date!) {
+    moveAgendaItem(dahira_id: $dahira_id, id: $id, date: $date)
+  }
+`
+
 export type AgendaKind = 'tour' | 'event' | 'ziar' | 'ziar_start' | 'feast' | 'entry'
 
 export interface AgendaItem {
@@ -65,6 +71,30 @@ export interface AgendaItem {
   feast: string | null
   hijri_year: number | null
   estimated_date: string | null
+  /** Dernier jour d'un rendez-vous sur plusieurs jours */
+  end_date: string | null
+  entry_type: EntryType | null
+  /** Faux pour un tour déjà fait */
+  movable: boolean
+}
+
+export type EntryType = 'reunion' | 'kourel' | 'conference' | 'autre'
+
+export const ENTRY_TYPES: { value: EntryType; label: string }[] = [
+  { value: 'reunion',    label: 'Réunion' },
+  { value: 'kourel',     label: 'Kourel' },
+  { value: 'conference', label: 'Conférence' },
+  { value: 'autre',      label: 'Autre' },
+]
+
+export const ENTRY_COLORS = ['#7c3aed', '#2563eb', '#0891b2', '#059669', '#d97706', '#dc2626', '#db2777', '#4b5563']
+
+/** Jours couverts par un élément (plusieurs pour un rendez-vous sur plusieurs jours). */
+export function itemDays(i: AgendaItem): string[] {
+  if (!i.end_date || i.end_date <= i.date) return [i.date]
+  const out: string[] = []
+  for (const d = parseYmd(i.date); ymd(d) <= i.end_date; d.setDate(d.getDate() + 1)) out.push(ymd(d))
+  return out
 }
 
 export const AGENDA_KINDS: { kind: AgendaKind; label: string; color: string }[] = [

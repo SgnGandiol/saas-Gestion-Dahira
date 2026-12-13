@@ -21,6 +21,7 @@ export interface MemberSelf {
   phone: string | null
   gender: 'male' | 'female'
   photo_url: string | null
+  is_collector: boolean
   joined_at: string | null
   category: { label: string; weekly_amount: number; color: string } | null
   house: MemberHouse | null
@@ -123,6 +124,7 @@ export const MEMBER_SPACE = gql`
       phone
       gender
       photo_url
+      is_collector
       joined_at
       category { label weekly_amount color }
       house { id label address neighborhood }

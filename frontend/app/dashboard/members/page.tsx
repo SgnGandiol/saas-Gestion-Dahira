@@ -2,13 +2,14 @@
 
 import { useQuery, useMutation } from '@apollo/client/react'
 import Link from 'next/link'
-import { Users, Plus, Search, Edit2, Trash2, Home, Phone, X, UserCheck, UserX, Eye, Link2, Send, KeyRound } from 'lucide-react'
+import { Users, Plus, Search, Edit2, Trash2, Home, Phone, X, UserCheck, UserX, Eye, Link2, Send, KeyRound, Wallet } from 'lucide-react'
 import { useState, useMemo } from 'react'
 import { MemberModal } from '@/components/members/MemberModal'
 import { MemberDetailDrawer } from '@/components/members/MemberDetailDrawer'
 import { InviteLinkModal } from '@/components/members/InviteLinkModal'
 import { useAuthStore } from '@/store/auth.store'
 import { useActiveDahira, useActiveDahiraId } from '@/hooks/useActiveDahira'
+import { SET_MEMBER_COLLECTOR } from '@/graphql/queries/collectorAdmin'
 import { GET_MEMBERS } from '@/graphql/queries/members'
 import { DELETE_MEMBER } from '@/graphql/mutations/members'
 import { SEND_MEMBER_INVITATION } from '@/graphql/mutations/invitations'
@@ -57,6 +58,20 @@ export default function MembersPage() {
     onCompleted: () => refetch(),
     onError: (err: any) => alert('Erreur: ' + (err?.graphQLErrors?.[0]?.message ?? err.message)),
   })
+
+  // Financiers : membres autorisés à encaisser depuis leur espace (administrateur uniquement)
+  const isAdmin = (user?.roles ?? []).some((r: string) => r === 'admin' || r === 'super_admin')
+  const [setCollector, { loading: settingCollector }] = useMutation(SET_MEMBER_COLLECTOR, {
+    onCompleted: () => refetch(),
+    onError: (err: Error) => alert('Erreur: ' + err.message),
+  })
+  const toggleCollector = (m: Member) => {
+    const next = !m.is_collector
+    const msg = next
+      ? `Autoriser ${m.full_name} à encaisser depuis son espace membre ?\n\nChaque saisie sera enregistrée à son nom ; il pourra corriger ou annuler ses saisies pendant 24 h.`
+      : `Retirer à ${m.full_name} le droit d'encaisser ?`
+    if (confirm(msg)) setCollector({ variables: { member_id: m.id, is_collector: next } })
+  }
 
   const [sendInvitation, { loading: sendingInvite }] = useMutation(SEND_MEMBER_INVITATION, {
     onCompleted: (res: any) => {
@@ -276,6 +291,11 @@ export default function MembersPage() {
                         {m.category.label}
                       </span>
                     )}
+                    {m.is_collector && (
+                      <span className="flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 shrink-0">
+                        <Wallet className="h-3 w-3" /> Financier
+                      </span>
+                    )}
                     {!m.is_active && (
                       <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-medium text-gray-500 shrink-0">
                         Inactif
@@ -321,6 +341,16 @@ export default function MembersPage() {
                       title="Envoyer une invitation"
                       className="flex h-8 w-8 items-center justify-center rounded-xl text-emerald-600 hover:bg-emerald-50 transition-colors disabled:opacity-40">
                       <Send className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                  {isAdmin && (
+                    <button
+                      onClick={() => toggleCollector(m)}
+                      disabled={settingCollector}
+                      title={m.is_collector ? 'Retirer le rôle de financier' : 'Désigner comme financier'}
+                      aria-label={m.is_collector ? `Retirer le rôle de financier à ${m.full_name}` : `Désigner ${m.full_name} comme financier`}
+                      className={`flex h-8 w-8 items-center justify-center rounded-xl transition-colors disabled:opacity-40 ${m.is_collector ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100' : 'text-gray-400 hover:bg-gray-100'}`}>
+                      <Wallet className="h-3.5 w-3.5" />
                     </button>
                   )}
                   <button

@@ -168,6 +168,17 @@ export default function MemberSpacePage() {
         )}
       </section>
 
+      {me.is_collector && (
+        <button onClick={() => router.push('/encaisser')}
+          className="flex w-full items-center gap-3 rounded-3xl bg-emerald-600 p-4 text-left text-white shadow-sm active:bg-emerald-700">
+          <Wallet className="h-6 w-6 shrink-0" />
+          <span className="min-w-0 flex-1">
+            <span className="block text-base font-bold">Encaisser</span>
+            <span className="block text-xs text-emerald-100">Ziar, événements, transport · mes saisies</span>
+          </span>
+        </button>
+      )}
+
       <MemberAgenda />
 
       {/* Cotisations */}

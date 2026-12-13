@@ -39,6 +39,8 @@ export interface Member {
   profession?: string
   joined_at?: string
   is_active: boolean
+  /** Autorisé à encaisser depuis son espace membre */
+  is_collector?: boolean
   account_status: MemberAccountStatus
   availability_status: MemberAvailabilityStatus
   absence_frequency: number

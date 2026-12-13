@@ -13,6 +13,7 @@ export const GET_MEMBERS = gql`
         gender
         profession
         is_active
+        is_collector
         account_status
         joined_at
         availability_status

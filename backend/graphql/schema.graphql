@@ -1089,6 +1089,8 @@ type MemberSelf {
     joined_at: Date
     category: MemberSelfCategory
     house: MemberHouse
+    "Membre autorisé à encaisser (financier)."
+    is_collector: Boolean!
     dahira: MemberSpaceDahira!
 }
 
@@ -1591,4 +1593,116 @@ type AgendaItem {
     feast: String
     hijri_year: Int
     estimated_date: Date
+}
+
+# ─────────────────────────────────────────────────────────────
+#  Espace membre — financier : encaissement (guard « member », membre is_collector)
+# ─────────────────────────────────────────────────────────────
+
+extend type Query {
+    "Membres actifs du dahira (financier)."
+    collectorMembers: [CollectorMember!]!
+        @guard(with: ["member"])
+        @field(resolver: "App\\GraphQL\\Member\\CollectorResolver@members")
+
+    "Situation d'un membre : semaines récentes du Ziar, événements et transports en cours (financier)."
+    collectorMember(member_id: ID!): CollectorMemberDetail!
+        @guard(with: ["member"])
+        @field(resolver: "App\\GraphQL\\Member\\CollectorResolver@member")
+
+    "Saisies du financier connecté."
+    myCollections(limit: Int = 50): [CollectorEntry!]!
+        @guard(with: ["member"])
+        @field(resolver: "App\\GraphQL\\Member\\CollectorResolver@mine")
+}
+
+extend type Mutation {
+    "Encaisse une cotisation Ziar, un paiement d'événement ou de transport (financier)."
+    collectorRecord(input: CollectorRecordInput!): CollectorEntry!
+        @guard(with: ["member"])
+        @field(resolver: "App\\GraphQL\\Member\\CollectorResolver@record")
+
+    "Corrige sa propre saisie (24 h)."
+    collectorUpdate(id: ID!, amount: Float, notes: String @rules(apply: ["nullable", "string", "max:500"])): CollectorEntry!
+        @guard(with: ["member"])
+        @field(resolver: "App\\GraphQL\\Member\\CollectorResolver@update")
+
+    "Annule sa propre saisie (24 h)."
+    collectorCancel(id: ID!, reason: String @rules(apply: ["nullable", "string", "max:255"])): CollectorEntry!
+        @guard(with: ["member"])
+        @field(resolver: "App\\GraphQL\\Member\\CollectorResolver@cancel")
+}
+
+enum CollectorKind {
+    "Cotisation hebdomadaire du Ziar"
+    cotisation
+    "Cotisation d'un événement"
+    event
+    transport
+}
+
+input CollectorRecordInput {
+    member_id: ID!
+    kind: CollectorKind!
+    "Événement (paiement d'événement ou de transport)."
+    event_id: ID
+    "Date du tour (cotisation Ziar) ; par défaut la date du jour."
+    period: String @rules(apply: ["nullable", "date_format:Y-m-d"])
+    amount: Float!
+    notes: String @rules(apply: ["nullable", "string", "max:500"])
+}
+
+type CollectorMember {
+    id: ID!
+    full_name: String!
+    category_label: String
+    category_color: String
+    weekly_amount: Float
+}
+
+type CollectorWeek {
+    period: String!
+    due: Float!
+    paid: Float!
+    remaining: Float!
+    "Semaine différée (en attente)."
+    pending: Boolean!
+}
+
+type CollectorEventLine {
+    event_id: ID!
+    event_name: String!
+    color: String
+    "event (cotisation de l'événement) ou transport"
+    kind: String!
+    travels: Boolean!
+    due: Float!
+    paid: Float!
+    remaining: Float!
+}
+
+type CollectorMemberDetail {
+    member_id: ID!
+    full_name: String!
+    category_label: String
+    weekly_amount: Float!
+    weeks: [CollectorWeek!]!
+    events: [CollectorEventLine!]!
+}
+
+type CollectorEntry {
+    id: ID!
+    member_name: String!
+    "cotisation, event, transport ou autre"
+    kind: String!
+    event_name: String
+    period: String
+    amount: Float!
+    status: ContributionStatus!
+    notes: String
+    recorded_at: DateTime
+    cancelled: Boolean!
+    "Encore corrigeable / annulable par le financier."
+    editable: Boolean!
+    editable_until: DateTime
 }

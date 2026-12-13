@@ -34,6 +34,7 @@ class MemberSpaceResolver
             'gender'     => $m->gender,
             'photo_url'  => $m->photo_url,
             'joined_at'  => $m->joined_at,
+            'is_collector' => (bool) $m->is_collector,
             'category'   => $m->category ? [
                 'label'         => $m->category->label,
                 'weekly_amount' => (float) $m->category->weekly_amount,

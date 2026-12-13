@@ -18,6 +18,7 @@ import { GET_MEMBERS } from '@/graphql/queries/members'
 import { GET_ROTATIONS } from '@/graphql/queries/rotations'
 import { GET_EVENTS, GET_EVENT_CONTRIBUTIONS } from '@/graphql/queries/events'
 import { EventTransportPanel } from '@/components/finance/EventTransportPanel'
+import { ContributionHistoryPanel } from '@/components/finance/ContributionHistoryPanel'
 import { ZiarTransportPanel, type ZiarTransportEvent } from '@/components/finance/ZiarTransportPanel'
 import { EventStatsPanel } from '@/components/finance/EventStatsPanel'
 import { ZiarStatsPanel } from '@/components/finance/ZiarStatsPanel'
@@ -26,7 +27,7 @@ import { UPDATE_ROTATION_STATUS } from '@/graphql/mutations/rotations'
 import { CREATE_EVENT, UPDATE_EVENT, CLOSE_EVENT, DELETE_EVENT, RECORD_EVENT_CONTRIBUTION } from '@/graphql/mutations/events'
 import { formatDate } from '@/lib/utils'
 
-type FinanceTab = 'tours' | 'ziar' | 'evenements' | 'social' | 'statistiques'
+type FinanceTab = 'tours' | 'ziar' | 'evenements' | 'social' | 'statistiques' | 'historique'
 
 const TABS: { id: FinanceTab; label: string }[] = [
   { id: 'tours',        label: 'Tours' },
@@ -34,7 +35,11 @@ const TABS: { id: FinanceTab; label: string }[] = [
   { id: 'evenements',   label: 'Événements' },
   { id: 'social',       label: 'Social' },
   { id: 'statistiques', label: 'Statistiques' },
+  { id: 'historique',   label: 'Historique des saisies' },
 ]
+
+/** Historique des saisies : administrateur et trésorier. */
+const HISTORY_ROLES = ['super_admin', 'admin', 'tresorier']
 
 type ContribType = 'cotisation' | 'adiya' | 'don' | 'autre'
 
@@ -290,7 +295,7 @@ export default function FinancePage() {
       {/* Onglets */}
       <div className="overflow-x-auto -mx-4 px-4">
         <div className="flex gap-1 rounded-xl bg-gray-100 p-1 w-max min-w-full sm:w-fit">
-          {TABS.map(t => (
+          {TABS.filter(t => t.id !== 'historique' || (user?.roles ?? []).some((r: string) => HISTORY_ROLES.includes(r))).map(t => (
             <button
               key={t.id}
               onClick={() => setActiveTab(t.id)}
@@ -322,6 +327,9 @@ export default function FinancePage() {
       )}
       {activeTab === 'social' && (
         <SocialTab contributions={contributions} />
+      )}
+      {activeTab === 'historique' && dahiraId && (
+        <ContributionHistoryPanel dahiraId={dahiraId} onChanged={() => { refetchC(); refetchEvents() }} />
       )}
       {activeTab === 'statistiques' && (
         <StatistiquesTab contributions={contributions} members={members} rotations={rotations} />

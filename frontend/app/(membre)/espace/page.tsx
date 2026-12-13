@@ -7,6 +7,7 @@ import { Bus, CalendarDays, CheckCircle2, Home, Users, Wallet } from 'lucide-rea
 import { InstallPrompt } from '@/components/membre/InstallPrompt'
 import { MemberAvatar } from '@/components/membre/MemberAvatar'
 import { MemberAgenda } from '@/components/membre/MemberAgenda'
+import { MemberZiar } from '@/components/membre/MemberZiar'
 import {
   MEMBER_SPACE,
   type MemberContributionSummary,
@@ -167,6 +168,8 @@ export default function MemberSpacePage() {
           </ul>
         )}
       </section>
+
+      <MemberZiar />
 
       {me.is_collector && (
         <button onClick={() => router.push('/encaisser')}

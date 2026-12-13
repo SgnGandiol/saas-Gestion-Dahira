@@ -8,6 +8,8 @@ use App\Models\EventCategoryAmount;
 use App\Models\EventNonTraveler;
 use App\Models\Member;
 use App\Models\Scopes\TenantScope;
+use App\GraphQL\Queries\ZiarStatsQuery;
+use Carbon\CarbonImmutable;
 use App\Models\Rotation;
 use App\Services\MemberLoginService;
 use Illuminate\Support\Facades\Auth;
@@ -113,6 +115,53 @@ class MemberSpaceResolver
                 'status'     => $c->status,
                 'event_name' => $c->event?->name,
             ])->all(),
+        ];
+    }
+
+    /**
+     * Situation Ziar du membre, mêmes règles que les statistiques du bureau (ZiarStatsQuery) :
+     * cotisations hebdomadaires (hors événements) payées entre le démarrage et le Ziar.
+     */
+    public function ziar(): array
+    {
+        $m = $this->member()->loadMissing(['category', 'dahira']);
+        $d = $m->dahira;
+        $start = $d->ziar_start_date ? CarbonImmutable::parse($d->ziar_start_date)->startOfDay() : null;
+        $end   = $d->ziar_date ? CarbonImmutable::parse($d->ziar_date)->startOfDay() : null;
+        $today = CarbonImmutable::today();
+        $configured = $start && $end && $end->gte($start);
+
+        $weekly       = $m->category ? (float) $m->category->weekly_amount : 0.0;
+        $weeksTotal   = $configured ? ZiarStatsQuery::weeks($start, $end, $d->tour_day) : 0;
+        $weeksElapsed = ($configured && $today->gte($start)) ? ZiarStatsQuery::weeks($start, $today->min($end), $d->tour_day) : 0;
+
+        $paid = $configured
+            ? (float) Contribution::withoutGlobalScope(TenantScope::class)
+                ->where('dahira_id', $m->dahira_id)
+                ->where('member_id', $m->id)
+                ->where('type', 'cotisation')
+                ->whereNull('event_id')
+                ->whereIn('status', ['paid', 'partial'])
+                ->whereBetween('paid_at', [$start->toDateString(), $end->toDateString()])
+                ->sum('amount')
+            : 0.0;
+
+        $due   = $weekly * $weeksTotal;
+        $dueNow = $weekly * $weeksElapsed;
+
+        return [
+            'configured'      => (bool) $configured,
+            'start_date'      => $start?->toDateString(),
+            'ziar_date'       => $end?->toDateString(),
+            'days_until_ziar' => $end ? (int) $today->diffInDays($end, false) : null,
+            'weekly_amount'   => $weekly,
+            'weeks_total'     => $weeksTotal,
+            'weeks_elapsed'   => $weeksElapsed,
+            'total_due'       => $due,
+            'due_to_date'     => $dueNow,
+            'paid'            => $paid,
+            'remaining'       => max(0.0, $due - $paid),
+            'late'            => max(0.0, $dueNow - $paid),
         ];
     }
 

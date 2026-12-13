@@ -1043,6 +1043,11 @@ extend type Query {
     myTransports: [MemberTransport!]!
         @guard(with: ["member"])
         @field(resolver: "App\\GraphQL\\Member\\MemberSpaceResolver@transports")
+
+    "Situation du membre pour le Ziar annuel (cotisations hebdomadaires)."
+    myZiar: MemberZiar!
+        @guard(with: ["member"])
+        @field(resolver: "App\\GraphQL\\Member\\MemberSpaceResolver@ziar")
 }
 
 extend type Mutation {
@@ -1131,6 +1136,25 @@ type MemberContributionSummary {
     weekly_amount: Float
     total_paid: Float!
     items: [MemberContributionItem!]!
+}
+
+type MemberZiar {
+    "Faux tant que le bureau n'a pas fixé la période (démarrage → Ziar)."
+    configured: Boolean!
+    start_date: Date
+    ziar_date: Date
+    days_until_ziar: Int
+    weekly_amount: Float!
+    weeks_total: Int!
+    weeks_elapsed: Int!
+    "Total à cotiser sur la période."
+    total_due: Float!
+    "Dû à ce jour (semaines écoulées)."
+    due_to_date: Float!
+    paid: Float!
+    remaining: Float!
+    "Retard par rapport au dû à ce jour."
+    late: Float!
 }
 
 type MemberTransport {

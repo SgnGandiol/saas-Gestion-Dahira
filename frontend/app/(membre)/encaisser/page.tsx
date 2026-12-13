@@ -67,7 +67,7 @@ function NewPayment({ onDone }: { onDone: () => void }) {
     variables: { member_id: memberId }, skip: !memberId, fetchPolicy: 'network-only',
   })
   const [record, { loading: saving }] = useMutation(COLLECTOR_RECORD, {
-    refetchQueries: ['MyCollections', 'CollectorMember', 'MemberSpace'],
+    refetchQueries: ['MyCollections', 'CollectorMember', 'MemberSpace', 'MyZiar'],
     onError: (e) => alert(e.message),
   })
 
@@ -235,7 +235,7 @@ function MyEntries() {
   })
   const [editing, setEditing] = useState<{ id: string; amount: string } | null>(null)
   const [cancelling, setCancelling] = useState<{ id: string; reason: string } | null>(null)
-  const opts = { refetchQueries: ['MyCollections', 'MemberSpace'], onError: (e: Error) => alert(e.message) }
+  const opts = { refetchQueries: ['MyCollections', 'MemberSpace', 'MyZiar'], onError: (e: Error) => alert(e.message) }
   const [update, { loading: updating }] = useMutation(COLLECTOR_UPDATE, { ...opts, onCompleted: () => setEditing(null) })
   const [cancel, { loading: cancelling_ }] = useMutation(COLLECTOR_CANCEL, { ...opts, onCompleted: () => setCancelling(null) })
 

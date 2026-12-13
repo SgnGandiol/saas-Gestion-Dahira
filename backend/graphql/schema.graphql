@@ -1134,6 +1134,8 @@ extend type Mutation {
 
 type MemberLoginLinkPayload {
     member_id: ID!
+    full_name: String
+    phone: String
     url: String!
     "Code à 6 chiffres, à saisir dans l'application installée (iPhone)."
     code: String!
@@ -1161,4 +1163,34 @@ extend type Mutation {
 type MemberTransferCode {
     code: String!
     expires_at: DateTime!
+}
+
+# ── Espace membre — liens en lot (admin) ────────────────────────
+
+extend type Query {
+    "État des accès de chaque membre (appareils, lien en attente)."
+    memberAccessOverview(dahira_id: ID!): [MemberAccessRow!]!
+        @guard(with: ["sanctum"])
+        @field(resolver: "App\\GraphQL\\Member\\MemberAccessResolver@overview")
+}
+
+extend type Mutation {
+    "Génère un lien + code pour plusieurs membres (200 max). Invalide leurs liens précédents."
+    generateMemberLoginLinks(member_ids: [ID!]! @rulesForArray(apply: ["min:1", "max:200"])): [MemberLoginLinkPayload!]!
+        @guard(with: ["sanctum"])
+        @field(resolver: "App\\GraphQL\\Member\\MemberAccessResolver@generateMany")
+}
+
+type MemberAccessRow {
+    member_id: ID!
+    full_name: String!
+    phone: String
+    gender: Gender!
+    is_active: Boolean!
+    "Code de catégorie (X, L, XL…)."
+    category_label: String
+    active_devices: Int!
+    last_seen_at: DateTime
+    "Fin de validité du lien non utilisé, s'il y en a un."
+    pending_link_expires_at: DateTime
 }

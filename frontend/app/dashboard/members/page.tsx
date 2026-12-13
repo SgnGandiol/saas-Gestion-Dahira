@@ -1,7 +1,8 @@
 'use client'
 
 import { useQuery, useMutation } from '@apollo/client/react'
-import { Users, Plus, Search, Edit2, Trash2, Home, Phone, X, UserCheck, UserX, Eye, Link2, Send } from 'lucide-react'
+import Link from 'next/link'
+import { Users, Plus, Search, Edit2, Trash2, Home, Phone, X, UserCheck, UserX, Eye, Link2, Send, KeyRound } from 'lucide-react'
 import { useState, useMemo } from 'react'
 import { MemberModal } from '@/components/members/MemberModal'
 import { MemberDetailDrawer } from '@/components/members/MemberDetailDrawer'
@@ -141,6 +142,13 @@ export default function MembersPage() {
           <p className="text-sm text-gray-400 mt-0.5">{total} membres enregistrés</p>
         </div>
         <div className="flex items-center gap-2 shrink-0">
+          {user?.roles?.some(r => ['super_admin', 'admin', 'secretaire'].includes(r)) && (
+            <Link href="/dashboard/members/acces"
+              className="flex items-center gap-2 h-10 px-4 rounded-xl border border-gray-200 bg-white text-gray-700 hover:bg-gray-50 text-sm font-semibold transition-colors">
+              <KeyRound className="h-4 w-4" />
+              <span className="hidden sm:inline">Liens de connexion</span>
+            </Link>
+          )}
           <button onClick={() => setIsInviteModalOpen(true)}
             className="flex items-center gap-2 h-10 px-4 rounded-xl border border-emerald-600 text-emerald-600 hover:bg-emerald-50 text-sm font-semibold transition-colors">
             <Link2 className="h-4 w-4" />

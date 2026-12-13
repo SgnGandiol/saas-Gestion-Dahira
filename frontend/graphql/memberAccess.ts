@@ -48,3 +48,51 @@ export const REVOKE_MEMBER_DEVICE = gql`
     }
   }
 `
+
+// ── Liens en lot (page « Liens de connexion ») ─────────────────
+
+export interface MemberAccessRow {
+  member_id: string
+  full_name: string
+  phone: string | null
+  gender: 'male' | 'female'
+  is_active: boolean
+  category_label: string | null
+  active_devices: number
+  last_seen_at: string | null
+  pending_link_expires_at: string | null
+}
+
+export interface GeneratedLoginLink extends MemberLoginLinkPayload {
+  full_name: string
+  phone: string | null
+}
+
+export const MEMBER_ACCESS_OVERVIEW = gql`
+  query MemberAccessOverview($dahira_id: ID!) {
+    memberAccessOverview(dahira_id: $dahira_id) {
+      member_id
+      full_name
+      phone
+      gender
+      is_active
+      category_label
+      active_devices
+      last_seen_at
+      pending_link_expires_at
+    }
+  }
+`
+
+export const GENERATE_MEMBER_LOGIN_LINKS = gql`
+  mutation GenerateMemberLoginLinks($member_ids: [ID!]!) {
+    generateMemberLoginLinks(member_ids: $member_ids) {
+      member_id
+      full_name
+      phone
+      url
+      code
+      expires_at
+    }
+  }
+`

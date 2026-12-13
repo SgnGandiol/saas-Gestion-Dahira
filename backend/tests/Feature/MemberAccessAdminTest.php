@@ -97,6 +97,51 @@ class MemberAccessAdminTest extends TestCase
         $this->assertSame('Unauthenticated.', $me->json('errors.0.message'));
     }
 
+    public function test_bulk_generation_returns_one_usable_line_per_member(): void
+    {
+        $fallou = Member::withoutGlobalScopes()->create([
+            'dahira_id' => $this->dahiraA->id, 'first_name' => 'Fallou', 'last_name' => 'Loum',
+            'gender' => 'male', 'is_active' => true, 'phone' => '+221771234567',
+        ]);
+        $foreign = Member::withoutGlobalScopes()->create([
+            'dahira_id' => $this->dahiraB->id, 'first_name' => 'Fatou', 'last_name' => 'Sow',
+            'gender' => 'female', 'is_active' => true,
+        ]);
+        $admin = $this->user('admin');
+        $query = 'mutation($ids: [ID!]!) { generateMemberLoginLinks(member_ids: $ids) { member_id full_name phone url code } }';
+
+        $rows = $this->asUser($admin, $query, ['ids' => [$fallou->id, $this->awa->id]])->json('data.generateMemberLoginLinks');
+        $this->assertSame(['Awa Loum', 'Fallou Loum'], array_column($rows, 'full_name'));
+        $this->assertSame('+221771234567', $rows[1]['phone']);
+        $this->assertCount(2, array_unique(array_column($rows, 'code')));
+
+        // Chaque code connecte bien son membre
+        $this->anonymous('mutation($c: String!) { redeemLoginCode(code: $c) { profile { member_id } } }', ['c' => $rows[1]['code']])
+            ->assertJsonPath('data.redeemLoginCode.profile.member_id', (string) $fallou->id);
+
+        // Un membre d'un autre dahira dans le lot : tout est refusé
+        $mixed = $this->asUser($admin, $query, ['ids' => [$this->awa->id, $foreign->id]]);
+        $this->assertNotEmpty($mixed->json('errors'));
+        $this->assertNull($mixed->json('data'));
+    }
+
+    public function test_access_overview_reports_devices_and_pending_links(): void
+    {
+        $admin = $this->user('admin');
+        $this->asUser($admin, $this->generateQuery(), ['m' => $this->awa->id]);
+
+        $rows = $this->asUser($admin, 'query($d: ID!) { memberAccessOverview(dahira_id: $d) { full_name active_devices pending_link_expires_at } }',
+            ['d' => $this->dahiraA->id])->json('data.memberAccessOverview');
+
+        $this->assertSame('Awa Loum', $rows[0]['full_name']);
+        $this->assertSame(0, $rows[0]['active_devices']);
+        $this->assertNotNull($rows[0]['pending_link_expires_at']);
+
+        $other = $this->asUser($this->user('admin', $this->dahiraB), 'query($d: ID!) { memberAccessOverview(dahira_id: $d) { full_name } }',
+            ['d' => $this->dahiraA->id]);
+        $this->assertNotEmpty($other->json('errors'));
+    }
+
     // ── helpers ──────────────────────────────────────────────────
 
     private function generateQuery(): string

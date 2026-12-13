@@ -14,11 +14,14 @@ class Dahira extends Model
         'name', 'slug', 'city', 'country',
         'phone', 'email', 'logo', 'description', 'is_active', 'tour_day',
         'default_tour_time', 'reminders_24h_enabled', 'reminders_2h_enabled',
+        'ziar_start_date', 'ziar_date',
     ];
 
     protected $casts = [
         'is_active'              => 'boolean',
         'tour_day'               => 'integer',
+        'ziar_start_date'        => 'date:Y-m-d',
+        'ziar_date'              => 'date:Y-m-d',
         'reminders_24h_enabled'  => 'boolean',
         'reminders_2h_enabled'   => 'boolean',
     ];

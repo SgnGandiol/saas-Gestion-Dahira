@@ -53,3 +53,29 @@ export const GET_EVENT_CONTRIBUTIONS = gql`
     }
   }
 `
+
+export const GET_EVENT_STATS = gql`
+  query GetEventStats($event_id: ID!) {
+    eventStats(event_id: $event_id) {
+      event_id
+      members_count
+      total_due
+      total_collected
+      remaining
+      categories {
+        category_id
+        code
+        label
+        color
+        amount_per_member
+        members_count
+        female_count
+        male_count
+        paid_members_count
+        total_due
+        total_collected
+        remaining
+      }
+    }
+  }
+`

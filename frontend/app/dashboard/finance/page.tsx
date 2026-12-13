@@ -16,6 +16,8 @@ import { GET_CONTRIBUTIONS, GET_EXPENSES } from '@/graphql/queries/finance'
 import { GET_MEMBERS } from '@/graphql/queries/members'
 import { GET_ROTATIONS } from '@/graphql/queries/rotations'
 import { GET_EVENTS, GET_EVENT_CONTRIBUTIONS } from '@/graphql/queries/events'
+import { EventStatsPanel } from '@/components/finance/EventStatsPanel'
+import { ZiarStatsPanel } from '@/components/finance/ZiarStatsPanel'
 import { RECORD_CONTRIBUTION, CREATE_EXPENSE } from '@/graphql/mutations/finance'
 import { UPDATE_ROTATION_STATUS } from '@/graphql/mutations/rotations'
 import { CREATE_EVENT, CLOSE_EVENT, DELETE_EVENT, RECORD_EVENT_CONTRIBUTION } from '@/graphql/mutations/events'
@@ -274,7 +276,7 @@ export default function FinancePage() {
         <ToursTab rotations={rotations} contributions={contributions} members={members} onSelect={setSelectedRotationId} />
       )}
       {activeTab === 'ziar' && (
-        <ZiarAnnuelTab contributions={contributions} rotations={rotations} />
+        <ZiarAnnuelTab contributions={contributions} rotations={rotations} dahiraId={dahiraId ?? ''} />
       )}
       {activeTab === 'evenements' && (
         <EvenementsTab
@@ -1104,7 +1106,9 @@ function TourPaymentDrawer({ rotation, contributions, rotations, dahiraId, onClo
 // ONGLET ZIAR ANNUEL
 // ─────────────────────────────────────────────────────────────────
 
-function ZiarAnnuelTab({ contributions, rotations }: { contributions: any[]; rotations: any[] }) {
+function ZiarAnnuelTab({ contributions, rotations, dahiraId }: {
+  contributions: any[]; rotations: any[]; dahiraId: string
+}) {
   const currentYear = new Date().getFullYear()
   const cotisations = contributions.filter(c => c.type === 'cotisation' && c.status === 'paid')
   const totalZiar   = cotisations.reduce((s, c) => s + c.amount, 0)
@@ -1117,6 +1121,8 @@ function ZiarAnnuelTab({ contributions, rotations }: { contributions: any[]; rot
 
   return (
     <div className="space-y-4">
+      {dahiraId && <ZiarStatsPanel dahiraId={dahiraId} />}
+
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <StatCard icon="" label="Total caisse" value={formatAmount(totalZiar)} color="text-amber-600" />
         <StatCard icon="" label="Tours effectués" value={String(toursEffectues)} color="text-blue-600" />
@@ -1256,7 +1262,12 @@ function EvenementsTab({ events, dahiraId, members, onSelect, onRefetch }: {
       ) : (
         <div className="space-y-3">
           {filtered.map(ev => {
-            const totalObjective = ev.target_amount ?? 0
+            // Objectif : montant fixé, sinon somme due par les membres actifs
+            // (montant de l'événement par catégorie, sinon hebdomadaire) — même règle que eventStats
+            const catAmt = new Map<string, number>((ev.category_amounts ?? []).map((ca: any) => [ca.category?.id, ca.amount]))
+            const totalObjective = ev.target_amount ?? members
+              .filter((m: any) => m.is_active !== false && m.category)
+              .reduce((s: number, m: any) => s + (catAmt.get(m.category.id) ?? m.category.weekly_amount ?? 0), 0)
             const collected = ev.total_collected ?? 0
             const pct = totalObjective > 0 ? Math.min(100, Math.round((collected / totalObjective) * 100)) : 0
             const reste = Math.max(0, totalObjective - collected)
@@ -1525,6 +1536,7 @@ function EventPaymentDrawer({ event, dahiraId, onClose, onSaved }: {
   })
 
   const [recordContrib, { loading: saving }] = useMutation(RECORD_EVENT_CONTRIBUTION, {
+    refetchQueries: ['GetEventStats'],
     onError: (e) => alert(e.graphQLErrors?.[0]?.message ?? e.message),
   })
 
@@ -1690,6 +1702,11 @@ function EventPaymentDrawer({ event, dahiraId, onClose, onSaved }: {
               <span>{Math.round(progressPct)}%</span>
             </div>
           </div>
+        </div>
+
+        {/* Statistiques par catégorie */}
+        <div className="shrink-0 max-h-[40vh] overflow-y-auto">
+          <EventStatsPanel eventId={event.id} />
         </div>
 
         {/* Recherche */}

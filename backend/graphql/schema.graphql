@@ -340,6 +340,10 @@ type Dahira {
     description: String
     is_active: Boolean!
     tour_day: Int
+    "Début des cotisations hebdomadaires du Ziar annuel."
+    ziar_start_date: Date
+    "Date prévue du Ziar annuel."
+    ziar_date: Date
     default_tour_time: String
     reminders_24h_enabled: Boolean!
     reminders_2h_enabled: Boolean!
@@ -592,6 +596,8 @@ input UpdateDahiraInput {
     description: String @rules(apply: ["nullable", "max:1000"])
     is_active: Boolean
     tour_day: Int @rules(apply: ["nullable", "integer", "min:0", "max:6"])
+    ziar_start_date: Date
+    ziar_date: Date
     default_tour_time: String @rules(apply: ["nullable", "date_format:H:i"])
     reminders_24h_enabled: Boolean
     reminders_2h_enabled: Boolean
@@ -1193,4 +1199,87 @@ type MemberAccessRow {
     last_seen_at: DateTime
     "Fin de validité du lien non utilisé, s'il y en a un."
     pending_link_expires_at: DateTime
+}
+
+# ── Statistiques d'événement (Ziar, Thiant…) par catégorie ─────
+
+extend type Query {
+    "Par catégorie : membres, montant dû, collecté, restant (montant de l'événement, sinon hebdomadaire)."
+    eventStats(event_id: ID!): EventStats!
+        @guard(with: ["sanctum"])
+        @field(resolver: "App\\GraphQL\\Queries\\EventStatsQuery@stats")
+}
+
+type EventStats {
+    event_id: ID!
+    members_count: Int!
+    total_due: Float!
+    total_collected: Float!
+    remaining: Float!
+    categories: [EventCategoryStat!]!
+}
+
+type EventCategoryStat {
+    category_id: ID
+    "Code de la catégorie (X, L, XL…)."
+    code: String!
+    label: String!
+    color: String!
+    amount_per_member: Float!
+    members_count: Int!
+    female_count: Int!
+    male_count: Int!
+    "Membres ayant versé au moins le montant dû."
+    paid_members_count: Int!
+    total_due: Float!
+    total_collected: Float!
+    "Somme des restes dus, membre par membre."
+    remaining: Float!
+}
+
+# ── Ziar annuel (cotisations hebdomadaires) ──────────────────────
+
+extend type Query {
+    "Ziar annuel : à cotiser, collecté, restant et retard par catégorie, sur la période du dahira."
+    ziarStats(dahira_id: ID!): ZiarStats!
+        @guard(with: ["sanctum"])
+        @field(resolver: "App\\GraphQL\\Queries\\ZiarStatsQuery@stats")
+}
+
+type ZiarStats {
+    "Faux tant que la date de démarrage et la date du Ziar ne sont pas renseignées."
+    configured: Boolean!
+    start_date: Date
+    ziar_date: Date
+    weeks_total: Int!
+    weeks_elapsed: Int!
+    "Jours avant le Ziar (négatif s'il est passé)."
+    days_until_ziar: Int
+    members_count: Int!
+    total_due: Float!
+    due_to_date: Float!
+    total_collected: Float!
+    remaining: Float!
+    late: Float!
+    categories: [ZiarCategoryStat!]!
+}
+
+type ZiarCategoryStat {
+    category_id: ID
+    code: String!
+    label: String!
+    color: String!
+    weekly_amount: Float!
+    members_count: Int!
+    female_count: Int!
+    male_count: Int!
+    "Membres ayant payé au moins le dû à ce jour."
+    up_to_date_count: Int!
+    total_due: Float!
+    due_to_date: Float!
+    total_collected: Float!
+    "Somme des restes jusqu'au Ziar, membre par membre."
+    remaining: Float!
+    "Somme des retards à ce jour, membre par membre."
+    late: Float!
 }

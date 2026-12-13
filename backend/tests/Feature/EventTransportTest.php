@@ -2,9 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Auth\MemberDeviceAuthenticator;
 use App\Models\Dahira;
 use App\Models\Member;
 use App\Models\MemberCategory;
+use App\Models\MemberDevice;
 use App\Models\User;
 use App\Services\TenantManager;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -183,7 +185,52 @@ class EventTransportTest extends TestCase
         $this->assertSame(0, DB::table('event_non_travelers')->count());
     }
 
+    public function test_member_sees_only_his_own_transport(): void
+    {
+        $this->pay('awa', 1000, 'partial');
+        $this->gql("mutation { setEventTravelers(event_id: {$this->eventId}, member_ids: [{$this->m['modou']}], travels: false) { travelers_count } }");
+        $q = '{ myTransports { event_id event_name is_ziar travels amount due paid remaining } }';
+
+        $awa = $this->asMember('awa', $q)->json('data.myTransports');
+        $this->assertCount(1, $awa);
+        $this->assertSame(['Magal', false, true], [$awa[0]['event_name'], $awa[0]['is_ziar'], $awa[0]['travels']]);
+        $this->assertEquals([3000, 3000, 1000, 2000], [$awa[0]['amount'], $awa[0]['due'], $awa[0]['paid'], $awa[0]['remaining']]);
+
+        // Retiré de la liste : ne doit rien
+        $modou = $this->asMember('modou', $q)->json('data.myTransports.0');
+        $this->assertFalse($modou['travels']);
+        $this->assertEquals([0, 0], [$modou['due'], $modou['remaining']]);
+
+        // Événement clôturé : n'apparaît plus
+        DB::table('events')->where('id', $this->eventId)->update(['status' => 'closed']);
+        $this->assertSame([], $this->asMember('awa', $q)->json('data.myTransports'));
+
+        // Sans session membre : refusé
+        Auth::forgetGuards();
+        $this->assertSame('Unauthenticated.', $this->postJson('/graphql', ['query' => $q])->json('errors.0.message'));
+    }
+
     // ── helpers ──────────────────────────────────────────────────
+
+    private function asMember(string $who, string $query): TestResponse
+    {
+        $secret = MemberDeviceAuthenticator::newSecret();
+        MemberDevice::withoutGlobalScopes()->create([
+            'dahira_id' => $this->dahira->id, 'member_id' => $this->m[$who],
+            'device_hash' => MemberDeviceAuthenticator::hash($secret), 'last_used_at' => now(),
+        ]);
+        Auth::forgetGuards();
+        app(TenantManager::class)->clear();
+
+        $r = $this->withCredentials()->withUnencryptedCookie(MemberDeviceAuthenticator::COOKIE, $secret)
+            ->postJson('/graphql', ['query' => $query], [MemberDeviceAuthenticator::PROFILE_HEADER => (string) $this->m[$who]]);
+        $this->assertNull($r->json('errors'), json_encode($r->json('errors')));
+        $this->defaultCookies = [];
+        $this->unencryptedCookies = [];
+        $this->withCredentials = false;
+
+        return $r;
+    }
 
     private function stats(): array
     {

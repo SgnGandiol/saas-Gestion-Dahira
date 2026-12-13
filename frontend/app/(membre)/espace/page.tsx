@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useQuery } from '@apollo/client/react'
-import { CalendarDays, Home, Users, Wallet } from 'lucide-react'
+import { Bus, CalendarDays, CheckCircle2, Home, Users, Wallet } from 'lucide-react'
 import { InstallPrompt } from '@/components/membre/InstallPrompt'
 import { MemberAvatar } from '@/components/membre/MemberAvatar'
 import {
@@ -11,6 +11,7 @@ import {
   type MemberContributionSummary,
   type MemberSelf,
   type MemberTour,
+  type MemberTransport,
 } from '@/graphql/memberSpace'
 import { clearActiveProfile, getActiveProfile, isUnauthenticated } from '@/lib/memberProfile'
 
@@ -50,6 +51,7 @@ interface SpaceData {
   memberMe: MemberSelf
   myTours: MemberTour[]
   myContributions: MemberContributionSummary
+  myTransports: MemberTransport[]
 }
 
 export default function MemberSpacePage() {
@@ -85,6 +87,7 @@ export default function MemberSpacePage() {
   if (!space) return null
 
   const { memberMe: me, myTours: tours, myContributions: contrib } = space
+  const transports = space.myTransports ?? []
 
   return (
     <div className="space-y-5">
@@ -188,7 +191,9 @@ export default function MemberSpacePage() {
             {contrib.items.map((c) => (
               <li key={c.id} className="flex items-center justify-between gap-3 py-2.5">
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-medium text-gray-900">{c.event_name ?? c.period ?? 'Cotisation'}</p>
+                  <p className="truncate text-sm font-medium text-gray-900">
+                    {c.type === 'transport' ? 'Transport · ' : ''}{c.event_name ?? c.period ?? 'Cotisation'}
+                  </p>
                   <p className="text-xs text-gray-400">
                     {new Date(`${c.paid_at}T00:00:00`).toLocaleDateString('fr-SN', { day: 'numeric', month: 'short' })}
                     {' · '}<span className={PAYMENT_LABELS[c.status].cls}>{PAYMENT_LABELS[c.status].label}</span>
@@ -200,6 +205,58 @@ export default function MemberSpacePage() {
           </ul>
         )}
       </section>
+
+      {/* Transport */}
+      {transports.length > 0 && (
+        <section className="rounded-3xl border border-gray-100 bg-white p-4 shadow-sm">
+          <h2 className="mb-3 flex items-center gap-2 text-base font-bold text-gray-900">
+            <Bus className="h-5 w-5 text-emerald-600" /> Mon transport
+          </h2>
+          <ul className="space-y-2.5">
+            {transports.map((t) => {
+              const done = t.travels && t.due > 0 && t.remaining === 0
+              return (
+                <li key={t.event_id} className="rounded-2xl bg-gray-50 p-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-gray-900">{t.event_name}</p>
+                      {t.deadline && (
+                        <p className="text-xs text-gray-400">
+                          {t.is_ziar ? 'Ziar le ' : 'Avant le '}
+                          {new Date(`${t.deadline}T00:00:00`).toLocaleDateString('fr-SN', { day: 'numeric', month: 'long', year: 'numeric' })}
+                        </p>
+                      )}
+                    </div>
+                    {done && <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-500" />}
+                  </div>
+                  {!t.travels ? (
+                    <p className="mt-2 text-xs text-gray-500">
+                      Vous n&apos;êtes pas inscrit comme voyageur : rien à payer.
+                      {t.paid > 0 && ` Déjà versé : ${fcfa(t.paid)}.`}
+                    </p>
+                  ) : (
+                    <div className="mt-2 grid grid-cols-3 gap-2 text-center">
+                      <div>
+                        <p className="text-[11px] text-gray-500">À payer</p>
+                        <p className="text-sm font-bold text-gray-900">{fcfa(t.due)}</p>
+                      </div>
+                      <div>
+                        <p className="text-[11px] text-gray-500">Versé</p>
+                        <p className="text-sm font-bold text-emerald-700">{fcfa(t.paid)}</p>
+                      </div>
+                      <div>
+                        <p className="text-[11px] text-gray-500">Reste</p>
+                        <p className={`text-sm font-bold ${t.remaining > 0 ? 'text-red-500' : 'text-emerald-600'}`}>{fcfa(t.remaining)}</p>
+                      </div>
+                    </div>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+          <p className="mt-2 text-[11px] text-gray-400">Vous ne voyagez pas ? Prévenez le bureau du dahira.</p>
+        </section>
+      )}
 
       {me.house && (
         <p className="text-center text-xs text-gray-400">

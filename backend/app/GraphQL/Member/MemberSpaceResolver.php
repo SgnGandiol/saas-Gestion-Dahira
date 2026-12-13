@@ -3,7 +3,11 @@
 namespace App\GraphQL\Member;
 
 use App\Models\Contribution;
+use App\Models\DahiraEvent;
+use App\Models\EventCategoryAmount;
+use App\Models\EventNonTraveler;
 use App\Models\Member;
+use App\Models\Scopes\TenantScope;
 use App\Models\Rotation;
 use App\Services\MemberLoginService;
 use Illuminate\Support\Facades\Auth;
@@ -109,6 +113,70 @@ class MemberSpaceResolver
                 'event_name' => $c->event?->name,
             ])->all(),
         ];
+    }
+
+    /**
+     * Transports des événements en cours qui concernent le membre :
+     * montant de sa catégorie s'il voyage (rien s'il ne voyage pas), versé, reste.
+     * Uniquement les chiffres du membre : jamais la liste des autres voyageurs.
+     */
+    public function transports(): array
+    {
+        $m = $this->member()->loadMissing('dahira');
+
+        $events = DahiraEvent::withoutGlobalScope(TenantScope::class)
+            ->where('dahira_id', $m->dahira_id)
+            ->where('status', 'active')
+            ->whereHas('transportAmounts')
+            ->orderByRaw('deadline IS NULL')->orderBy('deadline')
+            ->get();
+
+        if ($events->isEmpty()) {
+            return [];
+        }
+        $ids = $events->pluck('id');
+
+        $amounts = $m->member_category_id
+            ? EventCategoryAmount::whereIn('event_id', $ids)
+                ->where('kind', EventCategoryAmount::KIND_TRANSPORT)
+                ->where('member_category_id', $m->member_category_id)
+                ->pluck('amount', 'event_id')
+            : collect();
+
+        $notTraveling = EventNonTraveler::whereIn('event_id', $ids)->where('member_id', $m->id)->pluck('event_id')->flip();
+
+        $paid = Contribution::withoutGlobalScope(TenantScope::class)
+            ->where('dahira_id', $m->dahira_id)
+            ->where('member_id', $m->id)
+            ->where('type', 'transport')
+            ->whereIn('event_id', $ids)
+            ->whereIn('status', ['paid', 'partial'])
+            ->groupBy('event_id')
+            ->selectRaw('event_id, SUM(amount) as total')
+            ->pluck('total', 'event_id');
+
+        return $events->map(function (DahiraEvent $e) use ($m, $amounts, $notTraveling, $paid) {
+            $amount  = (float) ($amounts[$e->id] ?? 0);
+            $travels = ! $notTraveling->has($e->id);
+            $due     = $travels ? $amount : 0.0;
+            $p       = (float) ($paid[$e->id] ?? 0);
+
+            return [
+                'event_id'   => $e->id,
+                'event_name' => $e->name,
+                'deadline'   => $e->deadline,
+                'is_ziar'    => (int) $m->dahira->ziar_transport_event_id === (int) $e->id,
+                'travels'    => $travels,
+                'amount'     => $amount,
+                'due'        => $due,
+                'paid'       => $p,
+                'remaining'  => max(0.0, $due - $p),
+            ];
+        })
+            // Ni concerné par sa catégorie, ni paiement : rien à montrer
+            ->filter(fn ($t) => $t['amount'] > 0 || $t['paid'] > 0)
+            ->values()
+            ->all();
     }
 
     /**

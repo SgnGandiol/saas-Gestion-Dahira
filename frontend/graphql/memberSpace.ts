@@ -44,6 +44,19 @@ export interface MemberTour {
   my_tasks: string[]
 }
 
+/** Transport d'un événement en cours, pour le membre connecté. */
+export interface MemberTransport {
+  event_id: string
+  event_name: string
+  deadline: string | null
+  is_ziar: boolean
+  travels: boolean
+  amount: number
+  due: number
+  paid: number
+  remaining: number
+}
+
 export interface MemberContributionSummary {
   year: number
   weekly_amount: number | null
@@ -130,6 +143,7 @@ export const MEMBER_SPACE = gql`
       total_paid
       items { id type amount paid_at period status event_name }
     }
+    myTransports { event_id event_name deadline is_ziar travels amount due paid remaining }
   }
 `
 

@@ -1036,6 +1036,11 @@ extend type Query {
     myContributions(year: Int): MemberContributionSummary!
         @guard(with: ["member"])
         @field(resolver: "App\\GraphQL\\Member\\MemberSpaceResolver@contributions")
+
+    "Transport des événements en cours qui concernent le membre (ce qu'il doit, a versé, reste)."
+    myTransports: [MemberTransport!]!
+        @guard(with: ["member"])
+        @field(resolver: "App\\GraphQL\\Member\\MemberSpaceResolver@transports")
 }
 
 extend type Mutation {
@@ -1122,6 +1127,21 @@ type MemberContributionSummary {
     weekly_amount: Float
     total_paid: Float!
     items: [MemberContributionItem!]!
+}
+
+type MemberTransport {
+    event_id: ID!
+    event_name: String!
+    deadline: Date
+    "Transport du Ziar annuel."
+    is_ziar: Boolean!
+    "Faux si l'admin l'a retiré de la liste des voyageurs."
+    travels: Boolean!
+    "Montant de sa catégorie."
+    amount: Float!
+    due: Float!
+    paid: Float!
+    remaining: Float!
 }
 
 type MemberContributionItem {

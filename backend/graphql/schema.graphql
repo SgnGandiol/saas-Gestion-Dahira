@@ -390,6 +390,8 @@ type Member {
     profession: String
     joined_at: Date
     is_active: Boolean!
+    "Peut encaisser depuis son espace membre."
+    is_collector: Boolean!
     notes: String
     photo_url: String
     account_status: MemberAccountStatus!
@@ -1392,4 +1394,98 @@ type EventTravelerRow {
     due: Float!
     paid: Float!
     remaining: Float!
+}
+
+
+# ─────────────────────────────────────────────────────────────
+#  Traçabilité des paiements : financiers, corrections, annulations
+# ─────────────────────────────────────────────────────────────
+
+extend type Query {
+    "Historique des saisies de paiements (administrateur, trésorier). author : user:<id>, member:<id> ou unknown."
+    contributionHistory(
+        dahira_id: ID!
+        author: String
+        action: ContributionAuditAction
+        from: Date
+        to: Date
+        limit: Int = 200
+    ): ContributionHistory!
+        @guard(with: ["sanctum"])
+        @field(resolver: "App\\GraphQL\\Finance\\ContributionAuditResolver@history")
+}
+
+extend type Mutation {
+    "Autorise (ou non) un membre à encaisser depuis son espace (administrateur)."
+    setMemberCollector(member_id: ID!, is_collector: Boolean!): Member!
+        @guard(with: ["sanctum"])
+        @field(resolver: "App\\GraphQL\\Finance\\ContributionAuditResolver@setCollector")
+
+    "Corrige un paiement (administrateur, trésorier) ; la correction est journalisée."
+    updateContribution(id: ID!, input: UpdateContributionInput!): Contribution!
+        @guard(with: ["sanctum"])
+        @field(resolver: "App\\GraphQL\\Finance\\ContributionAuditResolver@update")
+
+    "Annule un paiement : il reste dans l'historique mais sort de tous les totaux."
+    cancelContribution(id: ID!, reason: String @rules(apply: ["nullable", "string", "max:255"])): Contribution!
+        @guard(with: ["sanctum"])
+        @field(resolver: "App\\GraphQL\\Finance\\ContributionAuditResolver@cancel")
+}
+
+input UpdateContributionInput {
+    amount: Float @rules(apply: ["nullable", "numeric", "min:1"])
+    paid_at: Date
+    status: ContributionStatus
+    notes: String @rules(apply: ["nullable", "string", "max:1000"])
+}
+
+enum ContributionAuditAction {
+    created
+    updated
+    cancelled
+}
+
+type ContributionHistory {
+    total: Int!
+    entries: [ContributionAuditEntry!]!
+    authors: [ContributionAuthorStat!]!
+}
+
+type ContributionAuditEntry {
+    id: ID!
+    action: ContributionAuditAction!
+    created_at: DateTime!
+    "user (compte du tableau de bord), member (financier) ou unknown."
+    actor_kind: String!
+    actor_id: ID
+    actor_name: String!
+    contribution_id: ID!
+    member_name: String
+    contribution_type: ContributionType
+    event_name: String
+    amount: Float
+    paid_at: Date
+    period: String
+    "Le paiement a été annulé depuis."
+    cancelled: Boolean!
+    changes: [ContributionAuditChange!]!
+}
+
+type ContributionAuditChange {
+    field: String!
+    before: String
+    after: String
+}
+
+type ContributionAuthorStat {
+    "Valeur à passer dans contributionHistory(author:)."
+    key: String!
+    actor_kind: String!
+    actor_id: ID
+    actor_name: String!
+    created_count: Int!
+    "Montant encaissé, hors paiements annulés depuis."
+    created_amount: Float!
+    updated_count: Int!
+    cancelled_count: Int!
 }

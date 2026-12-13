@@ -24,12 +24,15 @@ return new class extends Migration
         });
 
         // --- rotations : statuts étendus ---
-        DB::statement("ALTER TABLE rotations DROP CONSTRAINT IF EXISTS rotations_status_check");
-        DB::statement("ALTER TABLE rotations ALTER COLUMN status TYPE VARCHAR(20)");
-        // Migrer les anciens statuts vers les nouveaux équivalents
-        DB::statement("UPDATE rotations SET status = 'completed' WHERE status = 'done'");
-        DB::statement("ALTER TABLE rotations ADD CONSTRAINT rotations_status_check
-            CHECK (status IN ('planned','confirmed','ongoing','completed','cancelled','rescheduled','headquarters'))");
+        // ALTER … CONSTRAINT est propre à PostgreSQL : ignoré sur SQLite (tests)
+        if (DB::getDriverName() === 'pgsql') {
+            DB::statement("ALTER TABLE rotations DROP CONSTRAINT IF EXISTS rotations_status_check");
+            DB::statement("ALTER TABLE rotations ALTER COLUMN status TYPE VARCHAR(20)");
+            // Migrer les anciens statuts vers les nouveaux équivalents
+            DB::statement("UPDATE rotations SET status = 'completed' WHERE status = 'done'");
+            DB::statement("ALTER TABLE rotations ADD CONSTRAINT rotations_status_check
+                CHECK (status IN ('planned','confirmed','ongoing','completed','cancelled','rescheduled','headquarters'))");
+        }
 
         // --- rotation_logs ---
         Schema::create('rotation_logs', function (Blueprint $table) {
@@ -77,10 +80,12 @@ return new class extends Migration
         Schema::dropIfExists('rotation_rebuilds');
         Schema::dropIfExists('rotation_logs');
 
-        DB::statement("ALTER TABLE rotations DROP CONSTRAINT IF EXISTS rotations_status_check");
-        DB::statement("ALTER TABLE rotations ALTER COLUMN status TYPE VARCHAR(20)");
-        DB::statement("ALTER TABLE rotations ADD CONSTRAINT rotations_status_check
-            CHECK (status IN ('planned','confirmed','done','cancelled'))");
+        if (DB::getDriverName() === 'pgsql') {
+            DB::statement("ALTER TABLE rotations DROP CONSTRAINT IF EXISTS rotations_status_check");
+            DB::statement("ALTER TABLE rotations ALTER COLUMN status TYPE VARCHAR(20)");
+            DB::statement("ALTER TABLE rotations ADD CONSTRAINT rotations_status_check
+                CHECK (status IN ('planned','confirmed','done','cancelled'))");
+        }
 
         Schema::table('houses', function (Blueprint $table) {
             $table->dropColumn('is_headquarters');

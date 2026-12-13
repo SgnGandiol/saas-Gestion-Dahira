@@ -1,5 +1,6 @@
 <?php
 
+use App\Auth\MemberDeviceAuthenticator;
 use App\Http\Middleware\ResolveTenantMiddleware;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -18,6 +19,10 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // Resolve tenant on every request (graphql + api)
         $middleware->append(ResolveTenantMiddleware::class);
+
+        // Secret d'appareil des membres : aléatoire et stocké haché côté serveur,
+        // lu tel quel par MemberDeviceAuthenticator (pas de chiffrement Laravel).
+        $middleware->encryptCookies(except: [MemberDeviceAuthenticator::COOKIE]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //

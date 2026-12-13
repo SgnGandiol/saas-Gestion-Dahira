@@ -46,6 +46,12 @@ return [
             'driver'   => 'sanctum',
             'provider' => 'users',
         ],
+
+        // Membres : connexion par appareil (cookie sgd_device + en-tête X-Member-Profile)
+        // Voir App\Auth\MemberDeviceAuthenticator, enregistré dans AppServiceProvider.
+        'member' => [
+            'driver' => 'member-device',
+        ],
     ],
 
     /*

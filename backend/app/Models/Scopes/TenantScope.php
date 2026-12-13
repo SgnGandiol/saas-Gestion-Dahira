@@ -2,6 +2,7 @@
 
 namespace App\Models\Scopes;
 
+use App\Models\User;
 use App\Services\TenantManager;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -12,8 +13,11 @@ class TenantScope implements Scope
 {
     public function apply(Builder $builder, Model $model): void
     {
+        $user = Auth::user();
+
         // super_admin bypasses all tenant scoping
-        if (Auth::check() && Auth::user()->hasRole('super_admin')) {
+        // (seuls les User ont des rôles ; un Member — guard `member` — n'en a pas)
+        if ($user instanceof User && $user->hasRole('super_admin')) {
             return;
         }
 
@@ -21,8 +25,7 @@ class TenantScope implements Scope
         $manager = app(TenantManager::class);
 
         // Lazy resolution from authenticated user if middleware hasn't set it yet
-        if (! $manager->resolved() && Auth::check()) {
-            $user = Auth::user();
+        if (! $manager->resolved() && $user instanceof User) {
             // Guard against orphaned dahira_id (soft-deleted dahira)
             if ($user->dahira_id && $user->dahira !== null) {
                 $manager->set($user->dahira);

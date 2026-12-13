@@ -3,14 +3,20 @@
 namespace App\Models;
 
 use App\Models\Scopes\TenantScope;
+use Illuminate\Auth\Authenticatable;
+use Illuminate\Contracts\Auth\Authenticatable as AuthenticatableContract;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-class Member extends Model
+/**
+ * Authenticatable : un membre peut être l'utilisateur courant du guard `member`
+ * (connexion par appareil, sans mot de passe — voir App\Auth\MemberDeviceAuthenticator).
+ */
+class Member extends Model implements AuthenticatableContract
 {
-    use SoftDeletes;
+    use SoftDeletes, Authenticatable;
 
     protected static function booted(): void
     {
@@ -66,6 +72,22 @@ class Member extends Model
     public function invitations(): HasMany
     {
         return $this->hasMany(MemberInvitation::class);
+    }
+
+    public function loginLinks(): HasMany
+    {
+        return $this->hasMany(MemberLoginLink::class);
+    }
+
+    public function devices(): HasMany
+    {
+        return $this->hasMany(MemberDevice::class);
+    }
+
+    /** Pas de mot de passe ni de « remember me » : la session repose sur l'appareil. */
+    public function getRememberTokenName(): string
+    {
+        return '';
     }
 
     public function getFullNameAttribute(): string

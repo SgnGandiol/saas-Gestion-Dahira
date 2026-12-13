@@ -986,3 +986,127 @@ input RegisterViaInvitationInput {
     profession: String @rules(apply: ["nullable", "max:100"])
     password: String! @rules(apply: ["min:8"])
 }
+
+# ─────────────────────────────────────────────────────────────
+#  ESPACE MEMBRE — connexion par appareil, sans mot de passe
+#  Auth : cookie HttpOnly `sgd_device` + en-tête `X-Member-Profile`
+#  (guard `member`, voir App\Auth\MemberDeviceAuthenticator).
+#  Types dédiés : aucun accès aux relations des types admin.
+# ─────────────────────────────────────────────────────────────
+
+extend type Query {
+    "Profils de membres enregistrés sur cet appareil (cookie seul)."
+    deviceProfiles: [DeviceProfile!]!
+        @field(resolver: "App\\GraphQL\\Member\\MemberAuthResolver@deviceProfiles")
+
+    "Membre actif (profil choisi via X-Member-Profile)."
+    memberMe: MemberSelf!
+        @guard(with: ["member"])
+        @field(resolver: "App\\GraphQL\\Member\\MemberSpaceResolver@me")
+
+    "Tours du membre : chez lui, dont il est responsable, ou où il a une tâche."
+    myTours(upcoming: Boolean = true, limit: Int = 20): [MemberTour!]!
+        @guard(with: ["member"])
+        @field(resolver: "App\\GraphQL\\Member\\MemberSpaceResolver@tours")
+
+    "Cotisations du membre pour une année (par défaut : l'année en cours)."
+    myContributions(year: Int): MemberContributionSummary!
+        @guard(with: ["member"])
+        @field(resolver: "App\\GraphQL\\Member\\MemberSpaceResolver@contributions")
+}
+
+extend type Mutation {
+    "Consomme un lien /l/{token} et ajoute le membre à cet appareil."
+    consumeLoginLink(token: String! @rules(apply: ["required", "string", "max:100"])): MemberLoginPayload!
+        @throttle(name: "member-login")
+        @field(resolver: "App\\GraphQL\\Member\\MemberAuthResolver@consumeLoginLink")
+
+    "Consomme un code à 6 chiffres (PWA installée sur iOS) et ajoute le membre à cet appareil."
+    redeemLoginCode(code: String! @rules(apply: ["required", "string", "max:20"])): MemberLoginPayload!
+        @throttle(name: "member-login")
+        @field(resolver: "App\\GraphQL\\Member\\MemberAuthResolver@redeemLoginCode")
+
+    "Retire un profil de cet appareil (il faudra un nouveau lien pour revenir)."
+    removeDeviceProfile(member_id: ID!): [DeviceProfile!]!
+        @field(resolver: "App\\GraphQL\\Member\\MemberAuthResolver@removeDeviceProfile")
+}
+
+type DeviceProfile {
+    member_id: ID!
+    first_name: String!
+    last_name: String!
+    full_name: String!
+    gender: Gender!
+    photo_url: String
+    dahira_name: String
+    last_used_at: DateTime
+}
+
+type MemberLoginPayload {
+    "Profil qui vient d'être ajouté (à activer côté front)."
+    profile: DeviceProfile!
+    profiles: [DeviceProfile!]!
+}
+
+type MemberSelf {
+    id: ID!
+    first_name: String!
+    last_name: String!
+    full_name: String!
+    phone: String
+    gender: Gender!
+    photo_url: String
+    joined_at: Date
+    category: MemberSelfCategory
+    house: MemberHouse
+    dahira: MemberSpaceDahira!
+}
+
+type MemberSelfCategory {
+    label: String!
+    weekly_amount: Float!
+    color: String!
+}
+
+type MemberHouse {
+    id: ID!
+    label: String
+    address: String!
+    neighborhood: String
+}
+
+type MemberSpaceDahira {
+    id: ID!
+    name: String!
+    city: String
+    logo: String
+    tour_day: Int
+    default_tour_time: String
+}
+
+type MemberTour {
+    id: ID!
+    scheduled_date: Date!
+    status: RotationStatus!
+    is_my_house: Boolean!
+    is_responsible: Boolean!
+    house: MemberHouse
+    my_tasks: [TaskType!]!
+}
+
+type MemberContributionSummary {
+    year: Int!
+    weekly_amount: Float
+    total_paid: Float!
+    items: [MemberContributionItem!]!
+}
+
+type MemberContributionItem {
+    id: ID!
+    type: ContributionType!
+    amount: Float!
+    paid_at: Date!
+    period: String
+    status: ContributionStatus!
+    event_name: String
+}

@@ -1110,3 +1110,55 @@ type MemberContributionItem {
     status: ContributionStatus!
     event_name: String
 }
+
+# ── Espace membre — côté admin (distribution des accès) ─────────
+
+extend type Query {
+    "Appareils sur lesquels un membre est connecté (admin, secrétaire)."
+    memberDevices(member_id: ID!): [MemberDeviceInfo!]!
+        @guard(with: ["sanctum"])
+        @field(resolver: "App\\GraphQL\\Member\\MemberAccessResolver@devices")
+}
+
+extend type Mutation {
+    "Génère un lien + code de connexion pour un membre (invalide le précédent). Affiché une seule fois."
+    generateMemberLoginLink(member_id: ID!): MemberLoginLinkPayload!
+        @guard(with: ["sanctum"])
+        @field(resolver: "App\\GraphQL\\Member\\MemberAccessResolver@generate")
+
+    "Déconnecte un membre d'un appareil."
+    revokeMemberDevice(id: ID!): MemberDeviceInfo!
+        @guard(with: ["sanctum"])
+        @field(resolver: "App\\GraphQL\\Member\\MemberAccessResolver@revoke")
+}
+
+type MemberLoginLinkPayload {
+    member_id: ID!
+    url: String!
+    "Code à 6 chiffres, à saisir dans l'application installée (iPhone)."
+    code: String!
+    expires_at: DateTime!
+}
+
+type MemberDeviceInfo {
+    id: ID!
+    user_agent: String
+    last_used_at: DateTime
+    revoked_at: DateTime
+    created_at: DateTime!
+}
+
+# ── Espace membre — transfert vers l'application installée ──────
+
+extend type Mutation {
+    "Code à usage unique (15 min) pour connecter l'application installée sur iPhone."
+    issueTransferCode: MemberTransferCode!
+        @guard(with: ["member"])
+        @throttle(name: "member-login")
+        @field(resolver: "App\\GraphQL\\Member\\MemberSpaceResolver@transferCode")
+}
+
+type MemberTransferCode {
+    code: String!
+    expires_at: DateTime!
+}

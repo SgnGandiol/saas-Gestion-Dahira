@@ -1,16 +1,23 @@
 {
   "name": "SGD — Système de Gestion des Dahira",
   "short_name": "SGD Dahira",
-  "description": "Plateforme de gestion des Dahira au Sénégal",
-  "start_url": "/dashboard",
+  "description": "Gestion des Dahira : espace membre (tours, cotisations) et administration",
+  "id": "/dashboard",
+  "start_url": "/accueil",
   "scope": "/",
   "display": "standalone",
-  "display_override": ["standalone", "minimal-ui"],
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
   "background_color": "#f9fafb",
   "theme_color": "#059669",
   "orientation": "portrait-primary",
   "lang": "fr",
-  "categories": ["productivity", "finance"],
+  "categories": [
+    "productivity",
+    "finance"
+  ],
   "icons": [
     {
       "src": "/icons/icon-192.png",
@@ -39,22 +46,48 @@
   ],
   "shortcuts": [
     {
+      "name": "Mon espace",
+      "short_name": "Mon espace",
+      "url": "/espace",
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
       "name": "Membres",
       "short_name": "Membres",
       "url": "/dashboard/members",
-      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
     },
     {
       "name": "Rotations",
       "short_name": "Rotations",
       "url": "/dashboard/rotations",
-      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
     },
     {
       "name": "Finance",
       "short_name": "Finance",
       "url": "/dashboard/finance",
-      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
     }
   ]
 }

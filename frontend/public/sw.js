@@ -1,15 +1,14 @@
-const CACHE_STATIC = 'sgd-static-v1'
-const CACHE_PAGES  = 'sgd-pages-v1'
+// v2 : pages en réseau d'abord ; précache des pages sans authentification serveur
+// (les pages /dashboard redirigent vers /login sans cookie admin : inutile de les précacher)
+const CACHE_STATIC = 'sgd-static-v2'
+const CACHE_PAGES  = 'sgd-pages-v2'
 
 const PRECACHE_URLS = [
-  '/dashboard',
-  '/dashboard/members',
-  '/dashboard/rotations',
-  '/dashboard/finance',
-  '/dashboard/maisons',
-  '/icons/icon.svg',
-  '/icons/icon-maskable.svg',
+  '/accueil',
+  '/profils',
+  '/espace',
   '/manifest.json',
+  '/icons/icon-192.png',
 ]
 
 // ── Install : mise en cache initiale ──────────────────────────
@@ -61,17 +60,28 @@ self.addEventListener('fetch', event => {
     return
   }
 
-  // Pages / navigation → stale-while-revalidate
+  // Liens de connexion à usage unique : jamais en cache
+  if (url.pathname.startsWith('/l/')) return
+
+  // Pages / navigation → réseau d'abord, cache en secours (hors ligne).
+  // (stale-while-revalidate servait une page périmée après un déploiement,
+  //  dont les fichiers JS n'existent plus)
   event.respondWith(
-    caches.open(CACHE_PAGES).then(async cache => {
-      const cached = await cache.match(request)
-      const fetchPromise = fetch(request)
-        .then(response => {
-          if (response.ok) cache.put(request, response.clone())
-          return response
-        })
-        .catch(() => cached)
-      return cached ?? fetchPromise
-    })
+    fetch(request)
+      .then(response => {
+        if (response.ok && !response.redirected) {
+          const clone = response.clone()
+          caches.open(CACHE_PAGES).then(c => c.put(request, clone))
+        }
+        return response
+      })
+      .catch(async () => {
+        const cached = await caches.match(request)
+        if (cached) return cached
+        if (request.mode === 'navigate') {
+          return (await caches.match('/accueil')) ?? Response.error()
+        }
+        return Response.error()
+      })
   )
 })

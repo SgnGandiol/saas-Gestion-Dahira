@@ -1,0 +1,143 @@
+import { gql } from '@apollo/client'
+
+// ── Espace membre (client lib/memberApollo.ts) ─────────────────
+
+export interface DeviceProfile {
+  member_id: string
+  first_name: string
+  last_name: string
+  full_name: string
+  gender: 'male' | 'female'
+  photo_url: string | null
+  dahira_name: string | null
+  last_used_at: string | null
+}
+
+export interface MemberSelf {
+  id: string
+  first_name: string
+  last_name: string
+  full_name: string
+  phone: string | null
+  gender: 'male' | 'female'
+  photo_url: string | null
+  joined_at: string | null
+  category: { label: string; weekly_amount: number; color: string } | null
+  house: MemberHouse | null
+  dahira: { id: string; name: string; city: string | null; logo: string | null; tour_day: number | null; default_tour_time: string | null }
+}
+
+export interface MemberHouse {
+  id: string
+  label: string | null
+  address: string
+  neighborhood: string | null
+}
+
+export interface MemberTour {
+  id: string
+  scheduled_date: string
+  status: string
+  is_my_house: boolean
+  is_responsible: boolean
+  house: MemberHouse | null
+  my_tasks: string[]
+}
+
+export interface MemberContributionSummary {
+  year: number
+  weekly_amount: number | null
+  total_paid: number
+  items: {
+    id: string
+    type: string
+    amount: number
+    paid_at: string
+    period: string | null
+    status: 'pending' | 'paid' | 'partial'
+    event_name: string | null
+  }[]
+}
+
+const PROFILE_FIELDS = `
+  member_id
+  first_name
+  last_name
+  full_name
+  gender
+  photo_url
+  dahira_name
+  last_used_at
+`
+
+export const DEVICE_PROFILES = gql`
+  query DeviceProfiles {
+    deviceProfiles { ${PROFILE_FIELDS} }
+  }
+`
+
+export const CONSUME_LOGIN_LINK = gql`
+  mutation ConsumeLoginLink($token: String!) {
+    consumeLoginLink(token: $token) {
+      profile { ${PROFILE_FIELDS} }
+      profiles { ${PROFILE_FIELDS} }
+    }
+  }
+`
+
+export const REDEEM_LOGIN_CODE = gql`
+  mutation RedeemLoginCode($code: String!) {
+    redeemLoginCode(code: $code) {
+      profile { ${PROFILE_FIELDS} }
+      profiles { ${PROFILE_FIELDS} }
+    }
+  }
+`
+
+export const REMOVE_DEVICE_PROFILE = gql`
+  mutation RemoveDeviceProfile($member_id: ID!) {
+    removeDeviceProfile(member_id: $member_id) { ${PROFILE_FIELDS} }
+  }
+`
+
+export const MEMBER_SPACE = gql`
+  query MemberSpace($upcoming: Boolean!) {
+    memberMe {
+      id
+      first_name
+      last_name
+      full_name
+      phone
+      gender
+      photo_url
+      joined_at
+      category { label weekly_amount color }
+      house { id label address neighborhood }
+      dahira { id name city logo tour_day default_tour_time }
+    }
+    myTours(upcoming: $upcoming, limit: 20) {
+      id
+      scheduled_date
+      status
+      is_my_house
+      is_responsible
+      house { id label address neighborhood }
+      my_tasks
+    }
+    myContributions {
+      year
+      weekly_amount
+      total_paid
+      items { id type amount paid_at period status event_name }
+    }
+  }
+`
+
+export const ISSUE_TRANSFER_CODE = gql`
+  mutation IssueTransferCode {
+    issueTransferCode {
+      code
+      expires_at
+    }
+  }
+`

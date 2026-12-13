@@ -5,6 +5,7 @@ namespace App\GraphQL\Member;
 use App\Models\Contribution;
 use App\Models\Member;
 use App\Models\Rotation;
+use App\Services\MemberLoginService;
 use Illuminate\Support\Facades\Auth;
 
 /**
@@ -107,6 +108,22 @@ class MemberSpaceResolver
                 'status'     => $c->status,
                 'event_name' => $c->event?->name,
             ])->all(),
+        ];
+    }
+
+    /**
+     * Le membre connecté (ex. dans Safari) génère un code à usage unique pour
+     * se connecter dans l'application installée, qui ne partage pas le stockage
+     * du navigateur sur iPhone. Invalide les liens encore valides du membre.
+     */
+    public function transferCode(): array
+    {
+        $issued = app(MemberLoginService::class)
+            ->issue($this->member(), null, MemberLoginService::TRANSFER_TTL_MINUTES);
+
+        return [
+            'code'       => $issued['code'],
+            'expires_at' => $issued['link']->expires_at,
         ];
     }
 

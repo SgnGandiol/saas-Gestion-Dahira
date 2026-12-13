@@ -28,12 +28,17 @@ class MemberLoginService
 {
     public const LINK_TTL_DAYS = 7;
 
+    /** Code de transfert navigateur → application installée (iPhone). */
+    public const TRANSFER_TTL_MINUTES = 15;
+
     /**
      * @return array{link: MemberLoginLink, token: string, code: string, url: string}
      */
-    public function issue(Member $member, ?User $creator = null): array
+    public function issue(Member $member, ?User $creator = null, ?int $ttlMinutes = null): array
     {
-        return DB::transaction(function () use ($member, $creator) {
+        $expiresAt = $ttlMinutes ? now()->addMinutes($ttlMinutes) : now()->addDays(self::LINK_TTL_DAYS);
+
+        return DB::transaction(function () use ($member, $creator, $expiresAt) {
             // Un seul lien actif par membre : régénérer invalide l'ancien
             MemberLoginLink::withoutGlobalScope(TenantScope::class)
                 ->where('member_id', $member->id)
@@ -48,7 +53,7 @@ class MemberLoginService
                 'member_id'  => $member->id,
                 'token_hash' => self::hash($token),
                 'code_hash'  => self::hash($code),
-                'expires_at' => now()->addDays(self::LINK_TTL_DAYS),
+                'expires_at' => $expiresAt,
                 'created_by' => $creator?->id,
             ]);
 

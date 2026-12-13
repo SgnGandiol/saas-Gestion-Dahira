@@ -226,6 +226,32 @@ class MemberLoginGraphQLTest extends TestCase
         $this->assertStringContainsStringIgnoringCase('rate limit', (string) $blocked->json('errors.0.message'));
     }
 
+    public function test_transfer_code_connects_the_installed_app_then_expires(): void
+    {
+        // Connecté dans le navigateur (Safari)
+        $browser = $this->consume(app(MemberLoginService::class)->issue($this->awa)['token']);
+
+        $code = $this->gql('mutation { issueTransferCode { code expires_at } }', [], $browser, $this->awa->id)
+            ->json('data.issueTransferCode.code');
+        $this->assertMatchesRegularExpression('/^\d{6}$/', $code);
+
+        // L'application installée (autre stockage) saisit le code
+        $app = $this->gql('mutation($c: String!) { redeemLoginCode(code: $c) { profile { member_id } } }', ['c' => $code]);
+        $app->assertJsonPath('data.redeemLoginCode.profile.member_id', (string) $this->awa->id);
+        $this->assertNotSame($browser, $app->getCookie(MemberDeviceAuthenticator::COOKIE, false)->getValue());
+
+        // Un code de transfert non utilisé expire après 15 minutes
+        $late = $this->gql('mutation { issueTransferCode { code } }', [], $browser, $this->awa->id)
+            ->json('data.issueTransferCode.code');
+        $this->travel(MemberLoginService::TRANSFER_TTL_MINUTES + 1)->minutes();
+        $this->assertNotEmpty($this->gql('mutation($c: String!) { redeemLoginCode(code: $c) { profile { member_id } } }', ['c' => $late])->json('errors'));
+    }
+
+    public function test_transfer_code_requires_a_member_session(): void
+    {
+        $this->assertSame('Unauthenticated.', $this->gql('mutation { issueTransferCode { code } }')->json('errors.0.message'));
+    }
+
     // ── helpers ──────────────────────────────────────────────────
 
     private function gql(string $query, array $variables = [], ?string $deviceSecret = null, ?int $profileId = null): TestResponse

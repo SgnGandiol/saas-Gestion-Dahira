@@ -222,7 +222,10 @@ export default function RotationsPage() {
   const [periodStart, setPeriodStart]       = useState(nextSundayStr())
   const [periodPreset, setPeriodPreset]     = useState('1m')
   const [periodCustomEnd, setPeriodCustomEnd] = useState('')
-  const [periodResult, setPeriodResult]     = useState<{ created: number; skipped: number; skippedDates: string[] } | null>(null)
+  const [periodResult, setPeriodResult]     = useState<{ created: number; skipped: number; skippedDates: string[]; existing: number } | null>(null)
+  const [periodError, setPeriodError]       = useState<string | null>(null)
+  // Jour du tour du dahira (0 = dimanche … 6 = samedi), dimanche par défaut
+  const tourDay: number = user?.dahira?.tour_day ?? 0
 
   // ── Solution + History + Rebuild state ───────────────────────
   const [solutionRotation, setSolutionRotation]   = useState<any>(null)
@@ -307,9 +310,11 @@ export default function RotationsPage() {
         created: d.schedulePeriodRotations.created_count,
         skipped: d.schedulePeriodRotations.skipped_count,
         skippedDates: d.schedulePeriodRotations.skipped_dates,
+        existing: d.schedulePeriodRotations.existing_count ?? 0,
       })
     },
-    onError: (e) => alert(e.graphQLErrors?.[0]?.message ?? e.message),
+    // Erreur affichée dans la modale (ex. aucune maison utilisable), pas en pop-up
+    onError: (e) => setPeriodError(e.message),
   })
 
   const [applySolution] = useMutation(APPLY_ROTATION_SOLUTION, {
@@ -527,12 +532,14 @@ export default function RotationsPage() {
   function getPeriodSundayCount(): number {
     const end = getPeriodEndDate()
     if (!end) return 0
-    return getSundaysBetween(periodStart, end).length
+    return getTourDatesBetween(periodStart, end, tourDay).length
   }
 
   function handlePeriodSubmit() {
     const endDate = getPeriodEndDate()
-    if (!endDate) return alert('Sélectionnez une date de fin')
+    if (!endDate) return setPeriodError('Sélectionnez une date de fin')
+    if (endDate < periodStart) return setPeriodError('La date de fin doit être après la date de départ.')
+    setPeriodError(null)
     setPeriodResult(null)
     schedulePeriod({ variables: { dahira_id: dahiraId, start_date: periodStart, end_date: endDate } })
   }
@@ -1027,63 +1034,102 @@ export default function RotationsPage() {
 
       {/* ── Modal Période ────────────────────────────────────────── */}
       {showPeriodModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
-            <h2 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
-              <CalendarRange className="h-5 w-5 text-purple-600" /> Planifier une période
-            </h2>
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 sm:p-4"
+          onClick={(e) => { if (e.target === e.currentTarget && !periodLoading) { setShowPeriodModal(false); setPeriodResult(null); setPeriodError(null) } }}>
+          {/* Feuille en bas sur mobile, fenêtre centrée sur ordinateur ; le contenu défile, l'en-tête et les boutons restent visibles */}
+          <div className="flex max-h-[92dvh] w-full flex-col rounded-t-2xl bg-white shadow-xl sm:max-w-md sm:rounded-2xl">
+            <div className="flex items-center justify-between border-b border-gray-100 px-5 py-4">
+              <h2 className="flex items-center gap-2 text-lg font-bold text-gray-900">
+                <CalendarRange className="h-5 w-5 text-purple-600" /> Planifier une période
+              </h2>
+              <button onClick={() => { setShowPeriodModal(false); setPeriodResult(null); setPeriodError(null) }}
+                disabled={periodLoading} className="text-gray-400 hover:text-gray-600" aria-label="Fermer">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
             {!periodResult ? (
-              <div className="space-y-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Date de départ</label>
-                  <input type="date" value={periodStart} onChange={(e) => setPeriodStart(e.target.value)}
-                    className="h-10 w-full rounded-lg border border-gray-300 px-3 text-sm focus:border-emerald-500 focus:outline-none" />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Durée</label>
-                  <div className="grid grid-cols-3 gap-2">
-                    {PERIOD_PRESETS.map((p) => (
-                      <button key={p.value} onClick={() => setPeriodPreset(p.value)}
-                        className={`rounded-lg border px-3 py-2 text-sm font-medium transition-colors ${periodPreset === p.value ? 'border-purple-500 bg-purple-50 text-purple-700' : 'border-gray-200 text-gray-600 hover:border-gray-300'}`}>
-                        {p.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                {periodPreset === 'custom' && (
+              <>
+                <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Date de fin</label>
-                    <input type="date" value={periodCustomEnd} onChange={(e) => setPeriodCustomEnd(e.target.value)}
-                      className="h-10 w-full rounded-lg border border-gray-300 px-3 text-sm focus:border-emerald-500 focus:outline-none" />
+                    <label className="mb-1 block text-sm font-medium text-gray-700">Date de départ</label>
+                    <input type="date" value={periodStart} onChange={(e) => { setPeriodStart(e.target.value); setPeriodError(null) }}
+                      className="h-11 w-full rounded-lg border border-gray-300 px-3 text-base sm:text-sm focus:border-emerald-500 focus:outline-none" />
                   </div>
-                )}
-                {getPeriodSundayCount() > 0 && (
-                  <div className="rounded-xl bg-purple-50 border border-purple-200 px-4 py-3">
-                    <p className="text-sm font-semibold text-purple-800">{getPeriodSundayCount()} dimanches à planifier</p>
-                    <p className="text-xs text-purple-600 mt-0.5">jusqu&apos;au {formatDate(getPeriodEndDate())}</p>
+                  <div>
+                    <label className="mb-1 block text-sm font-medium text-gray-700">Durée</label>
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                      {PERIOD_PRESETS.map((p) => (
+                        <button key={p.value} onClick={() => { setPeriodPreset(p.value); setPeriodError(null) }}
+                          className={`rounded-lg border px-3 py-2.5 text-sm font-medium transition-colors ${periodPreset === p.value ? 'border-purple-500 bg-purple-50 text-purple-700' : 'border-gray-200 text-gray-600 hover:border-gray-300'}`}>
+                          {p.label}
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                )}
-                <div className="flex gap-3 pt-2">
-                  <Button variant="ghost" className="flex-1" onClick={() => setShowPeriodModal(false)}>Annuler</Button>
+                  {periodPreset === 'custom' && (
+                    <div>
+                      <label className="mb-1 block text-sm font-medium text-gray-700">Date de fin</label>
+                      <input type="date" value={periodCustomEnd} min={periodStart} onChange={(e) => { setPeriodCustomEnd(e.target.value); setPeriodError(null) }}
+                        className="h-11 w-full rounded-lg border border-gray-300 px-3 text-base sm:text-sm focus:border-emerald-500 focus:outline-none" />
+                    </div>
+                  )}
+                  {getPeriodSundayCount() > 0 && (
+                    <div className="rounded-xl border border-purple-200 bg-purple-50 px-4 py-3">
+                      <p className="text-sm font-semibold text-purple-800">
+                        {getPeriodSundayCount()} {DAY_NAMES[tourDay]}{getPeriodSundayCount() > 1 ? 's' : ''} à planifier
+                      </p>
+                      <p className="mt-0.5 text-xs text-purple-600">
+                        du {formatDate(periodStart)} au {formatDate(getPeriodEndDate())} · les dates déjà planifiées sont conservées
+                      </p>
+                    </div>
+                  )}
+                  {periodError && (
+                    <div className="flex gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                      <p>{periodError}</p>
+                    </div>
+                  )}
+                </div>
+                <div className="flex gap-3 border-t border-gray-100 px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+                  <Button variant="ghost" className="flex-1" disabled={periodLoading}
+                    onClick={() => { setShowPeriodModal(false); setPeriodError(null) }}>Annuler</Button>
                   <Button className="flex-1 bg-purple-600 hover:bg-purple-700" disabled={periodLoading || getPeriodSundayCount() === 0} onClick={handlePeriodSubmit}>
                     {periodLoading ? 'Planification...' : 'Planifier'}
                   </Button>
                 </div>
-              </div>
+              </>
             ) : (
-              <div className="space-y-4">
-                <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-4 text-center">
-                  <p className="text-2xl font-bold text-emerald-700">{periodResult.created}</p>
-                  <p className="text-sm text-emerald-600">tour{periodResult.created > 1 ? 's' : ''} planifié{periodResult.created > 1 ? 's' : ''}</p>
-                </div>
-                {periodResult.skipped > 0 && (
-                  <div className="rounded-xl bg-amber-50 border border-amber-200 p-4">
-                    <p className="text-sm font-semibold text-amber-800 mb-2">{periodResult.skipped} dimanche{periodResult.skipped > 1 ? 's' : ''} ignoré{periodResult.skipped > 1 ? 's' : ''}</p>
-                    <ul className="space-y-0.5">{periodResult.skippedDates.map((d) => <li key={d} className="text-xs text-amber-700">{formatDate(d)}</li>)}</ul>
+              <>
+                <div className="flex-1 space-y-3 overflow-y-auto px-5 py-4">
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-center">
+                      <p className="text-2xl font-bold text-emerald-700">{periodResult.created}</p>
+                      <p className="text-xs text-emerald-600">tour{periodResult.created > 1 ? 's' : ''} planifié{periodResult.created > 1 ? 's' : ''}</p>
+                    </div>
+                    <div className="rounded-xl border border-gray-200 bg-gray-50 p-3 text-center">
+                      <p className="text-2xl font-bold text-gray-700">{periodResult.existing}</p>
+                      <p className="text-xs text-gray-500">déjà planifié{periodResult.existing > 1 ? 's' : ''} (conservé{periodResult.existing > 1 ? 's' : ''})</p>
+                    </div>
                   </div>
-                )}
-                <Button className="w-full bg-emerald-600 hover:bg-emerald-700" onClick={() => { setShowPeriodModal(false); setPeriodResult(null) }}>Fermer</Button>
-              </div>
+                  {periodResult.skipped > 0 && (
+                    <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
+                      <p className="text-sm font-semibold text-amber-800">
+                        {periodResult.skipped} date{periodResult.skipped > 1 ? 's' : ''} sans maison disponible
+                      </p>
+                      <p className="mb-2 mt-0.5 text-xs text-amber-700">Ajoutez des maisons ou rendez-les disponibles, puis relancez.</p>
+                      <div className="flex flex-wrap gap-1">
+                        {periodResult.skippedDates.map((d) => (
+                          <span key={d} className="rounded-md bg-white px-1.5 py-0.5 text-[11px] text-amber-800 ring-1 ring-amber-200">{formatDate(d)}</span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+                <div className="border-t border-gray-100 px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+                  <Button className="w-full bg-emerald-600 hover:bg-emerald-700" onClick={() => { setShowPeriodModal(false); setPeriodResult(null) }}>Fermer</Button>
+                </div>
+              </>
             )}
           </div>
         </div>
@@ -1731,14 +1777,18 @@ function addPeriod(dateStr: string, preset: string): string {
   return d.toISOString().split('T')[0]
 }
 
-function getSundaysBetween(startStr: string, endStr: string): string[] {
-  const sundays: string[] = []
-  const d = new Date(startStr)
-  const end = new Date(endStr)
-  if (d.getDay() !== 0) d.setDate(d.getDate() + (7 - d.getDay()))
+const DAY_NAMES = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi']
+
+/** Dates du jour de tour (0 = dimanche … 6 = samedi) entre deux dates incluses, en UTC (pas de décalage de fuseau). */
+function getTourDatesBetween(startStr: string, endStr: string, day: number): string[] {
+  const dates: string[] = []
+  const d = new Date(`${startStr}T00:00:00Z`)
+  const end = new Date(`${endStr}T00:00:00Z`)
+  if (isNaN(d.getTime()) || isNaN(end.getTime())) return dates
+  d.setUTCDate(d.getUTCDate() + ((day - d.getUTCDay() + 7) % 7))
   while (d <= end) {
-    sundays.push(d.toISOString().split('T')[0])
-    d.setDate(d.getDate() + 7)
+    dates.push(d.toISOString().split('T')[0])
+    d.setUTCDate(d.getUTCDate() + 7)
   }
-  return sundays
+  return dates
 }

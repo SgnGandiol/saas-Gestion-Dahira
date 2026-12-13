@@ -38,7 +38,7 @@ type Query {
         @paginate(defaultCount: 20) @guard(with: ["sanctum"])
 
     # Finance
-    contributions(dahira_id: ID! @eq, member_id: ID @eq, event_id: ID @eq): [Contribution!]!
+    contributions(dahira_id: ID! @eq, member_id: ID @eq, event_id: ID @eq, type: ContributionType @eq): [Contribution!]!
         @paginate(defaultCount: 20) @guard(with: ["sanctum"])
 
     expenses(dahira_id: ID! @eq): [Expense!]!
@@ -294,8 +294,11 @@ type ScheduleRotationPayload {
 type SchedulePeriodPayload {
     rotations: [Rotation!]!
     created_count: Int!
+    "Dates sans maison disponible."
     skipped_dates: [String!]!
     skipped_count: Int!
+    "Dates qui avaient déjà un tour (conservé, pas de doublon)."
+    existing_count: Int!
 }
 
 type AuthPayload {
@@ -346,6 +349,8 @@ type Dahira {
     ziar_start_date: Date
     "Date prévue du Ziar annuel."
     ziar_date: Date
+    "Événement porteur du transport du Ziar annuel."
+    ziar_transport_event: DahiraEvent @belongsTo(relation: "ziarTransportEvent")
     default_tour_time: String
     reminders_24h_enabled: Boolean!
     reminders_2h_enabled: Boolean!
@@ -454,9 +459,15 @@ type DahiraEvent {
     color: String!
     status: EventStatus!
     description: String
+    "Montants de la cotisation de l'événement, par catégorie."
     category_amounts: [EventCategoryAmount!]! @hasMany(relation: "categoryAmounts")
+    "Montants du transport par catégorie (dus par les voyageurs)."
+    transport_amounts: [EventCategoryAmount!]! @hasMany(relation: "transportAmounts")
     contributions: [Contribution!]! @hasMany
+    "Collecté pour la cotisation (hors transport)."
     total_collected: Float! @method(name: "getTotalCollected")
+    transport_collected: Float! @method(name: "getTransportCollected")
+    travelers_reviewed_at: DateTime
     created_at: DateTime!
     updated_at: DateTime!
 }
@@ -531,6 +542,8 @@ enum ContributionType {
     adiya
     don
     autre
+    "Transport d'un événement (ou du Ziar annuel) : toujours rattaché à un événement."
+    transport
 }
 
 enum ContributionStatus {
@@ -682,6 +695,7 @@ input CreateEventInput {
     color: String @rules(apply: ["nullable", "max:20"])
     description: String @rules(apply: ["nullable", "max:1000"])
     category_amounts: [EventCategoryAmountInput!]
+    transport_amounts: [EventCategoryAmountInput!]
 }
 
 input UpdateEventInput {
@@ -692,6 +706,7 @@ input UpdateEventInput {
     color: String @rules(apply: ["nullable", "max:20"])
     description: String @rules(apply: ["nullable", "max:1000"])
     category_amounts: [EventCategoryAmountInput!]
+    transport_amounts: [EventCategoryAmountInput!]
 }
 
 input EventCategoryAmountInput {
@@ -1284,4 +1299,77 @@ type ZiarCategoryStat {
     remaining: Float!
     "Somme des retards à ce jour, membre par membre."
     late: Float!
+}
+
+# ── Transport (événements et Ziar annuel) ────────────────────────
+
+extend type Query {
+    "Transport d'un événement : voyageurs, à cotiser, collecté, restant (par catégorie et par membre)."
+    eventTransport(event_id: ID!): EventTransportStats!
+        @guard(with: ["sanctum"])
+        @field(resolver: "App\\GraphQL\\Event\\EventTransportResolver@stats")
+}
+
+extend type Mutation {
+    "Déclare des membres voyageurs (travels: true) ou non (false). Par défaut, tout le monde voyage."
+    setEventTravelers(
+        event_id: ID!
+        member_ids: [ID!]! @rulesForArray(apply: ["min:1", "max:500"])
+        travels: Boolean!
+    ): EventTransportStats!
+        @guard(with: ["sanctum"])
+        @field(resolver: "App\\GraphQL\\Event\\EventTransportResolver@setTravelers")
+
+    "Marque la liste des voyageurs comme vérifiée, sans la modifier."
+    markEventTravelersReviewed(event_id: ID!): EventTransportStats!
+        @guard(with: ["sanctum"])
+        @field(resolver: "App\\GraphQL\\Event\\EventTransportResolver@markReviewed")
+
+    "Crée ou met à jour l'événement « Transport Ziar <année> » et ses montants par catégorie."
+    configureZiarTransport(dahira_id: ID!, transport_amounts: [EventCategoryAmountInput!]!): DahiraEvent!
+        @guard(with: ["sanctum"])
+        @field(resolver: "App\\GraphQL\\Event\\EventTransportResolver@configureZiarTransport")
+}
+
+type EventTransportStats {
+    event_id: ID!
+    "Faux tant qu'aucun montant de transport n'est fixé."
+    has_transport: Boolean!
+    "Date de la dernière vérification de la liste des voyageurs (null : jamais vérifiée)."
+    reviewed_at: DateTime
+    members_count: Int!
+    travelers_count: Int!
+    non_travelers_count: Int!
+    total_due: Float!
+    total_collected: Float!
+    remaining: Float!
+    categories: [EventTransportCategoryStat!]!
+    members: [EventTravelerRow!]!
+}
+
+type EventTransportCategoryStat {
+    category_id: ID
+    code: String!
+    label: String!
+    color: String!
+    amount_per_member: Float!
+    members_count: Int!
+    travelers_count: Int!
+    female_travelers: Int!
+    male_travelers: Int!
+    "Voyageurs ayant payé au moins leur dû."
+    paid_count: Int!
+    total_due: Float!
+    total_collected: Float!
+    remaining: Float!
+}
+
+type EventTravelerRow {
+    member_id: ID!
+    full_name: String!
+    category_code: String
+    travels: Boolean!
+    due: Float!
+    paid: Float!
+    remaining: Float!
 }

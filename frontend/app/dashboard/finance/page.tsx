@@ -6,6 +6,7 @@ import {
   DollarSign, TrendingUp, TrendingDown, Plus, Wallet,
   ChevronRight, CheckCircle2, XCircle, Users, RotateCcw,
   BarChart3, Calendar, X, Check, AlertCircle, Search, Clock, Lock,
+  Pencil, Bus,
 } from 'lucide-react'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -20,7 +21,7 @@ import { EventStatsPanel } from '@/components/finance/EventStatsPanel'
 import { ZiarStatsPanel } from '@/components/finance/ZiarStatsPanel'
 import { RECORD_CONTRIBUTION, CREATE_EXPENSE } from '@/graphql/mutations/finance'
 import { UPDATE_ROTATION_STATUS } from '@/graphql/mutations/rotations'
-import { CREATE_EVENT, CLOSE_EVENT, DELETE_EVENT, RECORD_EVENT_CONTRIBUTION } from '@/graphql/mutations/events'
+import { CREATE_EVENT, UPDATE_EVENT, CLOSE_EVENT, DELETE_EVENT, RECORD_EVENT_CONTRIBUTION } from '@/graphql/mutations/events'
 import { formatDate } from '@/lib/utils'
 
 type FinanceTab = 'tours' | 'ziar' | 'evenements' | 'social' | 'statistiques'
@@ -1227,6 +1228,12 @@ function EvenementsTab({ events, dahiraId, members, onSelect, onRefetch }: {
     onCompleted: () => { onRefetch(); setShowCreateModal(false) },
     onError: (e) => alert(e.graphQLErrors?.[0]?.message ?? e.message),
   })
+  const [editingEvent, setEditingEvent] = useState<any | null>(null)
+  const [updateEvent, { loading: updating }] = useMutation(UPDATE_EVENT, {
+    onCompleted: () => { onRefetch(); setEditingEvent(null) },
+    refetchQueries: ['GetEventStats'],
+    onError: (e) => alert(e.message),
+  })
   const [closeEvent] = useMutation(CLOSE_EVENT, {
     onCompleted: onRefetch,
     onError: (e) => alert(e.graphQLErrors?.[0]?.message ?? e.message),
@@ -1253,12 +1260,25 @@ function EvenementsTab({ events, dahiraId, members, onSelect, onRefetch }: {
     <div className="space-y-4">
       {/* Modal création */}
       {showCreateModal && (
-        <CreateEventModal
+        <EventFormModal
           dahiraId={dahiraId}
           members={members}
-          onCreate={(input) => createEvent({ variables: { input } })}
-          creating={creating}
+          onSubmit={(input) => createEvent({ variables: { input } })}
+          saving={creating}
           onClose={() => setShowCreateModal(false)}
+        />
+      )}
+
+      {/* Modal modification */}
+      {editingEvent && (
+        <EventFormModal
+          key={editingEvent.id}
+          dahiraId={dahiraId}
+          members={members}
+          event={editingEvent}
+          onSubmit={(input) => updateEvent({ variables: { id: editingEvent.id, input } })}
+          saving={updating}
+          onClose={() => setEditingEvent(null)}
         />
       )}
 
@@ -1291,12 +1311,12 @@ function EvenementsTab({ events, dahiraId, members, onSelect, onRefetch }: {
       ) : (
         <div className="space-y-3">
           {filtered.map(ev => {
-            // Objectif : montant fixé, sinon somme due par les membres actifs
-            // (montant de l'événement par catégorie, sinon hebdomadaire) — même règle que eventStats
+            // Objectif : montant fixé, sinon somme due par les membres actifs selon les montants
+            // de l'événement par catégorie (même règle que eventStats ; l'hebdomadaire est pour le Ziar)
             const catAmt = new Map<string, number>((ev.category_amounts ?? []).map((ca: any) => [ca.category?.id, ca.amount]))
             const totalObjective = ev.target_amount ?? members
               .filter((m: any) => m.is_active !== false && m.category)
-              .reduce((s: number, m: any) => s + (catAmt.get(m.category.id) ?? m.category.weekly_amount ?? 0), 0)
+              .reduce((s: number, m: any) => s + (catAmt.get(m.category.id) ?? 0), 0)
             const collected = ev.total_collected ?? 0
             const pct = totalObjective > 0 ? Math.min(100, Math.round((collected / totalObjective) * 100)) : 0
             const reste = Math.max(0, totalObjective - collected)
@@ -1362,6 +1382,21 @@ function EvenementsTab({ events, dahiraId, members, onSelect, onRefetch }: {
                     </div>
                   )}
 
+                  {/* Transport par catégorie */}
+                  {ev.transport_amounts?.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5 mb-3">
+                      <span className="flex items-center gap-1 text-xs font-medium text-gray-500">
+                        <Bus className="h-3.5 w-3.5" /> Transport
+                      </span>
+                      {ev.transport_amounts.map((ca: any) => (
+                        <span key={ca.id} className="flex items-center gap-1 rounded-full border border-dashed border-gray-300 px-2.5 py-1 text-xs">
+                          <span className="text-gray-600">{ca.category?.label}</span>
+                          <span className="font-semibold text-gray-800">{formatAmount(ca.amount)}</span>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
                   {/* Actions */}
                   <div className="flex gap-2">
                     {!isClosed && (
@@ -1371,6 +1406,10 @@ function EvenementsTab({ events, dahiraId, members, onSelect, onRefetch }: {
                         Gérer les cotisations
                       </button>
                     )}
+                    <button onClick={() => setEditingEvent(ev)} title="Modifier l'événement"
+                      className="flex items-center gap-1.5 rounded-lg border border-gray-200 px-3 py-2.5 text-xs font-medium text-gray-600 hover:bg-gray-50 transition-colors">
+                      <Pencil className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Modifier</span>
+                    </button>
                     {!isClosed && (
                       <button onClick={() => handleClose(ev)}
                         className="rounded-lg border border-gray-200 px-3 py-2.5 text-xs text-gray-500 hover:bg-gray-50 transition-colors">
@@ -1393,64 +1432,90 @@ function EvenementsTab({ events, dahiraId, members, onSelect, onRefetch }: {
 }
 
 // ─────────────────────────────────────────────────────────────────
-// MODAL CRÉATION ÉVÉNEMENT
+// MODAL CRÉATION / MODIFICATION ÉVÉNEMENT
 // ─────────────────────────────────────────────────────────────────
 
-function CreateEventModal({ dahiraId, members, onCreate, creating, onClose }: {
+function EventFormModal({ dahiraId, members, event, onSubmit, saving, onClose }: {
   dahiraId: string
   members: any[]
-  onCreate: (input: any) => void
-  creating: boolean
+  /** Événement à modifier ; absent = création */
+  event?: any
+  onSubmit: (input: any) => void
+  saving: boolean
   onClose: () => void
 }) {
-  const [name, setName]           = useState('')
-  const [type, setType]           = useState('thiant')
-  const [deadline, setDeadline]   = useState('')
-  const [color, setColor]         = useState(EVENT_COLORS[0])
-  const [description, setDesc]    = useState('')
-  const [targetAmount, setTarget] = useState('')
+  const isEdit = !!event
+  const amountsOf = (list: any[] | undefined) =>
+    Object.fromEntries((list ?? []).map((ca: any) => [ca.category?.id, String(ca.amount)]))
 
-  // Catégories déduites des membres
+  const [name, setName]           = useState(event?.name ?? '')
+  const [type, setType]           = useState(event?.type ?? 'thiant')
+  const [deadline, setDeadline]   = useState(event?.deadline ?? '')
+  const [color, setColor]         = useState(event?.color ?? EVENT_COLORS[0])
+  const [description, setDesc]    = useState(event?.description ?? '')
+  const [targetAmount, setTarget] = useState(event?.target_amount != null ? String(event.target_amount) : '')
+  const [catAmounts, setCatAmounts]         = useState<Record<string, string>>(() => amountsOf(event?.category_amounts))
+  const [transportAmounts, setTransportAmts] = useState<Record<string, string>>(() => amountsOf(event?.transport_amounts))
+  const [showTransport, setShowTransport]   = useState((event?.transport_amounts?.length ?? 0) > 0)
+
+  // Catégories déduites des membres (+ celles déjà présentes sur l'événement)
   const categories = useMemo(() => {
     const seen = new Map<string, any>()
     members.forEach(m => {
       if (m.category && !seen.has(m.category.id)) seen.set(m.category.id, m.category)
     })
+    ;[...(event?.category_amounts ?? []), ...(event?.transport_amounts ?? [])].forEach((ca: any) => {
+      if (ca.category && !seen.has(ca.category.id)) seen.set(ca.category.id, ca.category)
+    })
     return [...seen.values()]
-  }, [members])
+  }, [members, event])
 
-  const [catAmounts, setCatAmounts] = useState<Record<string, string>>({})
-
-  function setCatAmount(catId: string, val: string) {
-    setCatAmounts(p => ({ ...p, [catId]: val }))
-  }
+  const toList = (values: Record<string, string>) => categories
+    .filter(c => values[c.id] && parseFloat(values[c.id]) > 0)
+    .map(c => ({ member_category_id: c.id, amount: parseFloat(values[c.id]) }))
 
   function submit() {
     if (!name.trim()) return alert('Le nom est obligatoire')
-    const category_amounts = categories
-      .filter(c => catAmounts[c.id] && parseFloat(catAmounts[c.id]) > 0)
-      .map(c => ({ member_category_id: c.id, amount: parseFloat(catAmounts[c.id]) }))
 
-    const totalFromCats = category_amounts.reduce((s, c) => s + c.amount, 0)
-    const computedTarget = targetAmount ? parseFloat(targetAmount) : (totalFromCats > 0 ? undefined : undefined)
-
-    onCreate({
-      dahira_id: dahiraId,
+    const common = {
       name: name.trim(),
       type,
-      deadline: deadline || undefined,
       color,
-      description: description || undefined,
-      target_amount: computedTarget,
-      category_amounts,
-    })
+      // En modification, un champ vidé est envoyé à null pour l'effacer
+      deadline: deadline || (isEdit ? null : undefined),
+      description: description.trim() || (isEdit ? null : undefined),
+      target_amount: targetAmount ? parseFloat(targetAmount) : (isEdit ? null : undefined),
+      category_amounts: toList(catAmounts),
+      transport_amounts: showTransport ? toList(transportAmounts) : [],
+    }
+    onSubmit(isEdit ? common : { dahira_id: dahiraId, ...common })
   }
+
+  const amountGrid = (values: Record<string, string>, set: (fn: (p: Record<string, string>) => Record<string, string>) => void) => (
+    <div className="space-y-2">
+      {categories.map(cat => (
+        <div key={cat.id} className="flex items-center gap-3">
+          <div className="flex items-center gap-2 w-32 shrink-0">
+            <div className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: cat.color }} />
+            <span className="text-sm text-gray-700 truncate">{cat.label}</span>
+          </div>
+          <Input
+            type="number" min="0" step="100"
+            value={values[cat.id] ?? ''}
+            onChange={e => { const v = e.target.value; set(p => ({ ...p, [cat.id]: v })) }}
+            placeholder="0"
+            className="flex-1"
+          />
+        </div>
+      ))}
+    </div>
+  )
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 p-4">
       <div className="w-full sm:max-w-lg sm:rounded-2xl rounded-t-2xl bg-white p-6 shadow-xl max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between mb-5">
-          <h2 className="text-lg font-bold text-gray-900">Nouvel événement</h2>
+          <h2 className="text-lg font-bold text-gray-900">{isEdit ? 'Modifier l\'événement' : 'Nouvel événement'}</h2>
           <button onClick={onClose}><X className="h-5 w-5 text-gray-400" /></button>
         </div>
 
@@ -1474,7 +1539,7 @@ function CreateEventModal({ dahiraId, members, onCreate, creating, onClose }: {
               <label className="block text-sm font-medium text-gray-700 mb-1">Couleur</label>
               <div className="flex gap-1.5 flex-wrap mt-1">
                 {EVENT_COLORS.map(c => (
-                  <button key={c} onClick={() => setColor(c)}
+                  <button key={c} type="button" onClick={() => setColor(c)}
                     className={`h-7 w-7 rounded-full border-2 transition-transform ${color === c ? 'border-gray-800 scale-110' : 'border-transparent'}`}
                     style={{ backgroundColor: c }} />
                 ))}
@@ -1497,27 +1562,28 @@ function CreateEventModal({ dahiraId, members, onCreate, creating, onClose }: {
           {/* Montants par catégorie */}
           {categories.length > 0 && (
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">Montant par catégorie (FCFA)</label>
-              <div className="space-y-2">
-                {categories.map(cat => (
-                  <div key={cat.id} className="flex items-center gap-3">
-                    <div className="flex items-center gap-2 w-32 shrink-0">
-                      <div className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: cat.color }} />
-                      <span className="text-sm text-gray-700 truncate">{cat.label}</span>
-                    </div>
-                    <Input
-                      type="number" min="0" step="100"
-                      value={catAmounts[cat.id] ?? ''}
-                      onChange={e => setCatAmount(cat.id, e.target.value)}
-                      placeholder="0"
-                      className="flex-1"
-                    />
-                  </div>
-                ))}
-              </div>
-              <p className="text-xs text-gray-400 mt-1.5">
-                Laissez 0 pour les catégories non concernées
-              </p>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Cotisation par catégorie (FCFA)</label>
+              {amountGrid(catAmounts, setCatAmounts)}
+              <p className="text-xs text-gray-400 mt-1.5">Laissez 0 pour les catégories non concernées</p>
+            </div>
+          )}
+
+          {/* Transport par catégorie */}
+          {categories.length > 0 && (
+            <div className="rounded-xl border border-gray-200 p-3">
+              <label className="flex items-center gap-2 text-sm font-medium text-gray-700">
+                <input type="checkbox" checked={showTransport} onChange={e => setShowTransport(e.target.checked)}
+                  className="h-4 w-4 rounded border-gray-300 accent-emerald-600" />
+                Cotisation transport
+              </label>
+              {showTransport && (
+                <div className="mt-3">
+                  {amountGrid(transportAmounts, setTransportAmts)}
+                  <p className="text-xs text-gray-400 mt-1.5">
+                    Due par les voyageurs uniquement — par défaut tous les membres voyagent.
+                  </p>
+                </div>
+              )}
             </div>
           )}
 
@@ -1534,8 +1600,8 @@ function CreateEventModal({ dahiraId, members, onCreate, creating, onClose }: {
         <div className="mt-6 flex gap-3">
           <Button variant="ghost" className="flex-1" onClick={onClose}>Annuler</Button>
           <Button className="flex-1 text-white" style={{ backgroundColor: color }}
-            disabled={creating} onClick={submit}>
-            {creating ? 'Création...' : 'Créer l\'événement'}
+            disabled={saving} onClick={submit}>
+            {saving ? 'Enregistrement...' : isEdit ? 'Enregistrer les modifications' : 'Créer l\'événement'}
           </Button>
         </div>
       </div>
@@ -1579,7 +1645,8 @@ function EventPaymentDrawer({ event, dahiraId, onClose, onSaved }: {
     [membersData]
   )
 
-  const contributions: any[] = contribData?.contributions?.data ?? []
+  // Cotisation de l'événement uniquement : le transport a son propre suivi
+  const contributions: any[] = (contribData?.contributions?.data ?? []).filter((c: any) => c.type !== 'transport')
 
   // Montant attendu par catégorie pour cet événement
   const catAmountMap = useMemo(() => {

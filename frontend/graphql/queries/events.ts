@@ -13,7 +13,18 @@ export const GET_EVENTS = gql`
         status
         description
         total_collected
+        transport_collected
         category_amounts {
+          id
+          amount
+          category {
+            id
+            name
+            label
+            color
+          }
+        }
+        transport_amounts {
           id
           amount
           category {
@@ -34,6 +45,7 @@ export const GET_EVENT_CONTRIBUTIONS = gql`
     contributions(dahira_id: $dahira_id, event_id: $event_id, first: $first, page: $page) {
       data {
         id
+        type
         amount
         paid_at
         status

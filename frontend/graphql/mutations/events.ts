@@ -21,6 +21,33 @@ export const CREATE_EVENT = gql`
   }
 `
 
+export const UPDATE_EVENT = gql`
+  mutation UpdateEvent($id: ID!, $input: UpdateEventInput!) {
+    updateEvent(id: $id, input: $input) {
+      id
+      name
+      type
+      target_amount
+      deadline
+      color
+      status
+      description
+      total_collected
+      transport_collected
+      category_amounts {
+        id
+        amount
+        category { id name label color }
+      }
+      transport_amounts {
+        id
+        amount
+        category { id name label color }
+      }
+    }
+  }
+`
+
 export const CLOSE_EVENT = gql`
   mutation CloseEvent($id: ID!) {
     closeEvent(id: $id) {

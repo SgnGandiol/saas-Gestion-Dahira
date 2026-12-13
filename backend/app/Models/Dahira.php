@@ -14,7 +14,7 @@ class Dahira extends Model
         'name', 'slug', 'city', 'country',
         'phone', 'email', 'logo', 'description', 'is_active', 'tour_day',
         'default_tour_time', 'reminders_24h_enabled', 'reminders_2h_enabled',
-        'ziar_start_date', 'ziar_date',
+        'ziar_start_date', 'ziar_date', 'ziar_transport_event_id',
     ];
 
     protected $casts = [
@@ -25,6 +25,12 @@ class Dahira extends Model
         'reminders_24h_enabled'  => 'boolean',
         'reminders_2h_enabled'   => 'boolean',
     ];
+
+    /** Événement porteur du transport du Ziar annuel. */
+    public function ziarTransportEvent(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(DahiraEvent::class, 'ziar_transport_event_id');
+    }
 
     public function notifications(): HasMany
     {

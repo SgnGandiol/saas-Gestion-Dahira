@@ -7,7 +7,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class EventCategoryAmount extends Model
 {
-    protected $fillable = ['event_id', 'member_category_id', 'amount'];
+    public const KIND_COTISATION = 'cotisation';
+    public const KIND_TRANSPORT  = 'transport';
+
+    protected $fillable = ['event_id', 'member_category_id', 'kind', 'amount'];
 
     protected $casts = ['amount' => 'decimal:2'];
 

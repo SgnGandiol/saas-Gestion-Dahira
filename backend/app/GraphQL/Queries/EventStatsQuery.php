@@ -14,8 +14,8 @@ use Illuminate\Support\Facades\Auth;
 /**
  * Statistiques d'un événement (Ziar, Thiant…) par catégorie de membres.
  *
- * Montant dû par membre : celui fixé sur l'événement pour sa catégorie,
- * sinon le montant hebdomadaire de la catégorie.
+ * Montant dû par membre : celui fixé sur l'événement pour sa catégorie (0 sinon :
+ * le montant hebdomadaire finance le Ziar annuel, pas les événements).
  * Restant : calculé membre par membre (un trop-perçu ne compense pas
  * la dette d'un autre membre). Seuls les membres actifs sont comptés.
  */
@@ -50,6 +50,7 @@ class EventStatsQuery
 
         $paidByMember = Contribution::withoutGlobalScope(TenantScope::class)
             ->where('event_id', $event->id)
+            ->where('type', '!=', 'transport')   // le transport a ses propres statistiques
             ->whereIn('status', ['paid', 'partial'])
             ->groupBy('member_id')
             ->selectRaw('member_id, SUM(amount) as total')
@@ -68,7 +69,7 @@ class EventStatsQuery
                 'color'              => $category?->color ?? '#9ca3af',
                 'sort'               => $category?->sort_order ?? PHP_INT_MAX,
                 'amount_per_member'  => $category
-                    ? ($eventAmounts[$category->id] ?? (float) $category->weekly_amount)
+                    ? ($eventAmounts[$category->id] ?? 0.0)
                     : 0.0,
                 'members_count'      => 0,
                 'female_count'       => 0,

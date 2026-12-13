@@ -50,7 +50,7 @@ class EventStatsTest extends TestCase
         $this->m['amsa']   = $this->member('Amsa', 'male', null);
         $this->member('Ancien', 'male', 'XL', false);
 
-        // Ziar : montant fixé pour XL (5 000), L et X retombent sur l'hebdomadaire (200 / 100)
+        // Événement : montant fixé pour XL (5 000) seulement ; L et X ne doivent rien (pas de repli hebdomadaire)
         $this->eventId = DB::table('events')->insertGetId([
             'dahira_id' => $this->dahira->id, 'name' => 'Ziar Touba', 'type' => 'ziar',
             'status' => 'active', 'color' => '#10b981', 'created_at' => now(), 'updated_at' => now(),
@@ -65,6 +65,11 @@ class EventStatsTest extends TestCase
         $this->pay('modou', 6000, 'paid');     // trop-perçu : ne compense pas Fatou
         $this->pay('binta', 200, 'paid');
         $this->pay('baye', 50, 'pending');     // en attente : non compté
+        DB::table('contributions')->insert([      // transport : a ses propres statistiques, non compté ici
+            'dahira_id' => $this->dahira->id, 'member_id' => $this->m['awa'], 'event_id' => $this->eventId,
+            'type' => 'transport', 'amount' => 3000, 'paid_at' => now()->toDateString(), 'status' => 'paid',
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
     }
 
     public function test_stats_per_category_for_a_ziar(): void
@@ -82,13 +87,14 @@ class EventStatsTest extends TestCase
         $this->assertSame(2, $xl['paid_members_count']);
 
         $l = collect($stats['categories'])->firstWhere('code', 'L');
-        $this->assertEquals(200, $l['amount_per_member']);    // montant hebdomadaire par défaut
-        $this->assertEquals(400, $l['total_due']);
-        $this->assertEquals(200, $l['remaining']);
+        $this->assertEquals(0, $l['amount_per_member']);      // pas de montant fixé : rien de dû
+        $this->assertEquals(0, $l['total_due']);
+        $this->assertEquals(200, $l['total_collected']);      // un versement reste compté
+        $this->assertEquals(0, $l['remaining']);
 
         $x = collect($stats['categories'])->firstWhere('code', 'X');
         $this->assertEquals(0, $x['total_collected']);        // paiement « pending » ignoré
-        $this->assertEquals(100, $x['remaining']);
+        $this->assertEquals(0, $x['remaining']);
 
         $none = collect($stats['categories'])->firstWhere('code', '—');
         $this->assertSame(1, $none['members_count']);
@@ -96,8 +102,8 @@ class EventStatsTest extends TestCase
 
         $this->assertSame(['X', 'L', 'XL', '—'], array_column($stats['categories'], 'code'));
         $this->assertSame(7, $stats['members_count']);        // membre inactif exclu
-        $this->assertEquals(15500, $stats['total_due']);   // 15 000 + 400 + 100
-        $this->assertEquals(3300, $stats['remaining']);
+        $this->assertEquals(15000, $stats['total_due']);
+        $this->assertEquals(3000, $stats['remaining']);
     }
 
     public function test_simple_members_and_other_dahiras_are_refused(): void

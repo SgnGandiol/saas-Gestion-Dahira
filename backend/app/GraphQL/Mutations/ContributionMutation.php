@@ -3,6 +3,7 @@
 namespace App\GraphQL\Mutations;
 
 use App\Models\Contribution;
+use App\Models\DahiraEvent;
 use App\Models\Member;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -25,6 +26,16 @@ final class ContributionMutation
         // …et appartenir au dahira indiqué (déjà vérifié = dahira du compte par MutationAccessDirective).
         if ((int) $member->dahira_id !== (int) $args['dahira_id']) {
             throw ValidationException::withMessages(['member_id' => 'Ce membre n\'appartient pas à ce dahira.']);
+        }
+
+        if (! empty($args['event_id'])) {
+            // TenantScope : l'événement doit être visible dans le dahira courant, et être celui du membre
+            $event = DahiraEvent::findOrFail($args['event_id']);
+            if ((int) $event->dahira_id !== (int) $member->dahira_id) {
+                throw ValidationException::withMessages(['event_id' => 'Cet événement n\'appartient pas à ce dahira.']);
+            }
+        } elseif ($args['type'] === 'transport') {
+            throw ValidationException::withMessages(['event_id' => 'Un paiement de transport doit être rattaché à un événement.']);
         }
 
         $settlesWeek = $args['type'] === 'cotisation'

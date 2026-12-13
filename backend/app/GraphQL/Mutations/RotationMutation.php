@@ -2,6 +2,8 @@
 
 namespace App\GraphQL\Mutations;
 
+use App\Models\Dahira;
+use App\Models\House;
 use App\Models\Rotation;
 use App\Services\RotationLogService;
 use App\Services\RotationPlannerService;
@@ -127,24 +129,69 @@ final class RotationMutation
      * Auto-schedules one rotation per Sunday between start_date and end_date.
      * Skips Sundays where no eligible house is found.
      */
+    /** Au-delà, la planification devient illisible et lente (≈ 1 an et 2 mois). */
+    private const MAX_PERIOD_WEEKS = 60;
+
+    /**
+     * Planifie un tour par semaine, le jour de tour du dahira (dimanche par défaut),
+     * entre start_date et end_date inclus.
+     */
     public function schedulePeriod(null $root, array $args): array
     {
-        $dahiraId  = (int) $args['dahira_id'];
-        $endDate   = Carbon::parse($args['end_date']);
+        $dahiraId = (int) $args['dahira_id'];
+        $start    = Carbon::parse($args['start_date'])->startOfDay();
+        $endDate  = Carbon::parse($args['end_date'])->startOfDay();
 
-        // Start from the first Sunday on or after start_date
-        $current = Carbon::parse($args['start_date']);
-        if ($current->dayOfWeek !== Carbon::SUNDAY) {
-            $current->next(Carbon::SUNDAY);
+        if ($endDate->lt($start)) {
+            throw new Error('La date de fin doit être après la date de départ.');
+        }
+
+        // Jour du tour : celui du dahira (0 = dimanche … 6 = samedi), dimanche sinon
+        $tourDay = Dahira::whereKey($dahiraId)->value('tour_day') ?? Carbon::SUNDAY;
+        $current = $start->copy();
+        if ($current->dayOfWeek !== $tourDay) {
+            $current->next($tourDay);
+        }
+
+        $weeks = $current->gt($endDate) ? 0 : intdiv((int) $current->diffInDays($endDate), 7) + 1;
+        if ($weeks > self::MAX_PERIOD_WEEKS) {
+            throw new Error('Période trop longue : '.$weeks.' semaines (maximum '.self::MAX_PERIOD_WEEKS.').');
+        }
+
+        // Un tour se fait dans une maison disponible ayant au moins un membre actif :
+        // sans elle, toutes les dates seraient ignorées sans explication.
+        $usableHouses = House::where('dahira_id', $dahiraId)
+            ->where('is_available', true)
+            ->whereHas('members', fn ($q) => $q->where('is_active', true))
+            ->count();
+        if ($usableHouses === 0) {
+            throw new Error(
+                'Aucune maison utilisable : créez des maisons (menu Maisons), rattachez-y des membres actifs, '
+                .'puis relancez la planification.'
+            );
         }
 
         $rotations    = [];
         $skippedDates = [];
+        $existing     = 0;
 
-        DB::transaction(function () use ($dahiraId, $current, $endDate, &$rotations, &$skippedDates) {
+        // Dates déjà planifiées (tour non annulé) : conservées — relancer la planification ne crée pas de doublons
+        $taken = Rotation::where('dahira_id', $dahiraId)
+            ->whereBetween('scheduled_date', [$current->toDateString(), $endDate->toDateString()])
+            ->whereNotIn('status', ['cancelled'])
+            ->pluck('scheduled_date')
+            ->map(fn ($d) => Carbon::parse($d)->toDateString())
+            ->flip();
+
+        DB::transaction(function () use ($dahiraId, $current, $endDate, $taken, &$rotations, &$skippedDates, &$existing) {
             while ($current->lte($endDate)) {
                 $dateStr = $current->format('Y-m-d');
-                // Use non-strict interval so all Sundays are always scheduled
+                if ($taken->has($dateStr)) {
+                    $existing++;
+                    $current->addWeek();
+                    continue;
+                }
+                // Use non-strict interval so all tour days are always scheduled
                 $house   = $this->service->suggestNextHouse($dahiraId, $dateStr, false);
 
                 if ($house) {
@@ -163,6 +210,7 @@ final class RotationMutation
             'created_count' => count($rotations),
             'skipped_dates' => $skippedDates,
             'skipped_count' => count($skippedDates),
+            'existing_count' => $existing,
         ];
     }
 

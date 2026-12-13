@@ -70,6 +70,7 @@ export const SCHEDULE_PERIOD_ROTATIONS = gql`
       created_count
       skipped_count
       skipped_dates
+      existing_count
       rotations {
         id
         scheduled_date

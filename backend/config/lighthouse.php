@@ -331,6 +331,8 @@ return [
         Nuwave\Lighthouse\Schema\Directives\SpreadDirective::class,
         Nuwave\Lighthouse\Schema\Directives\RenameArgsDirective::class,
         Nuwave\Lighthouse\Schema\Directives\DropArgsDirective::class,
+        // Contrôle d'accès de toutes les mutations (rôle + dahira) — voir la classe
+        App\GraphQL\Directives\MutationAccessDirective::class,
     ],
 
     /*

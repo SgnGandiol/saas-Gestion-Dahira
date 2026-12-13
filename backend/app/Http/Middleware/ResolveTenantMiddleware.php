@@ -3,9 +3,11 @@
 namespace App\Http\Middleware;
 
 use App\Models\Dahira;
+use App\Models\User;
 use App\Services\TenantManager;
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -19,6 +21,15 @@ class ResolveTenantMiddleware
             ?? $this->resolveFromHeader($request);
 
         if ($dahira) {
+            // L'en-tête (ou le sous-domaine) vient du client : un compte ne peut
+            // cibler que SON dahira (seul le super_admin peut en changer).
+            // Sinon on ignore l'en-tête : TenantScope retombe sur le dahira du
+            // compte. Pas de 403, pour ne pas bloquer un en-tête périmé côté navigateur.
+            $user = Auth::guard('sanctum')->user();
+            if ($user instanceof User && ! $user->hasRole('super_admin') && (int) $user->dahira_id !== (int) $dahira->id) {
+                return $next($request);
+            }
+
             $this->manager->set($dahira);
         }
 

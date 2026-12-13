@@ -6,6 +6,7 @@ import { useQuery } from '@apollo/client/react'
 import { Bus, CalendarDays, CheckCircle2, Home, Users, Wallet } from 'lucide-react'
 import { InstallPrompt } from '@/components/membre/InstallPrompt'
 import { MemberAvatar } from '@/components/membre/MemberAvatar'
+import { MemberAgenda } from '@/components/membre/MemberAgenda'
 import {
   MEMBER_SPACE,
   type MemberContributionSummary,
@@ -166,6 +167,8 @@ export default function MemberSpacePage() {
           </ul>
         )}
       </section>
+
+      <MemberAgenda />
 
       {/* Cotisations */}
       <section className="rounded-3xl border border-gray-100 bg-white p-4 shadow-sm">

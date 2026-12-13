@@ -197,8 +197,10 @@ type Mutation {
     deleteAssignment(id: ID!): Assignment @delete @guard(with: ["sanctum"])
 
     # ── Finance ──────────────────────────────────────────────
+    "Enregistre une cotisation ; une semaine « en attente » du membre est réglée au lieu d'être dupliquée."
     recordContribution(input: CreateContributionInput! @spread): Contribution!
-        @create @guard(with: ["sanctum"])
+        @guard(with: ["sanctum"])
+        @field(resolver: "App\\GraphQL\\Mutations\\ContributionMutation@record")
 
     createExpense(input: CreateExpenseInput! @spread): Expense!
         @create @guard(with: ["sanctum"])

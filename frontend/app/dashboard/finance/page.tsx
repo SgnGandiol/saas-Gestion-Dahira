@@ -33,6 +33,15 @@ const TABS: { id: FinanceTab; label: string }[] = [
   { id: 'statistiques', label: 'Statistiques' },
 ]
 
+type ContribType = 'cotisation' | 'adiya' | 'don' | 'autre'
+
+const CONTRIB_TYPES: { value: ContribType; label: string; hint: string }[] = [
+  { value: 'cotisation', label: 'Ziar',  hint: 'Cotisation hebdomadaire : compte pour le Ziar annuel (semaine = date choisie).' },
+  { value: 'adiya',      label: 'Adiya', hint: 'Adiya : entre dans la caisse, hors Ziar annuel.' },
+  { value: 'don',        label: 'Don',   hint: 'Don : entre dans la caisse, hors Ziar annuel.' },
+  { value: 'autre',      label: 'Autre', hint: 'Autre recette : entre dans la caisse, hors Ziar annuel.' },
+]
+
 const EXPENSE_CATEGORIES = [
   { value: 'nourriture',    label: 'Nourriture' },
   { value: 'transport',     label: 'Transport' },
@@ -63,6 +72,7 @@ export default function FinancePage() {
   const [cAmount, setCAmount]     = useState('')
   const [cDate, setCDate]         = useState(todayStr())
   const [cNotes, setCNotes]       = useState('')
+  const [cType, setCType]         = useState<ContribType>('cotisation')
 
   const { data: contribData, loading: loadingC, refetch: refetchC } = useQuery(GET_CONTRIBUTIONS, {
     variables: { dahira_id: dahiraId, first: 200, page: 1 },
@@ -86,7 +96,12 @@ export default function FinancePage() {
   })
 
   const [recordContribution, { loading: savingC }] = useMutation(RECORD_CONTRIBUTION, {
-    onCompleted: () => { refetchC(); setShowContribModal(false) },
+    refetchQueries: ['GetZiarStats'],
+    onCompleted: () => {
+      refetchC(); setShowContribModal(false)
+      // Prochaine saisie : retour au type par défaut (cotisation Ziar), champs vidés
+      setCType('cotisation'); setCAmount(''); setCNotes('')
+    },
     onError: (e) => alert(e.graphQLErrors?.[0]?.message ?? e.message),
   })
   const [createExpense, { loading: savingE }] = useMutation(CREATE_EXPENSE, {
@@ -115,7 +130,8 @@ export default function FinancePage() {
 
   function submitContrib() {
     if (!cMemberId || !cAmount) return alert('Membre et montant obligatoires')
-    recordContribution({ variables: { dahira_id: dahiraId, member_id: cMemberId, type: 'cotisation', amount: parseFloat(cAmount), paid_at: cDate, period: cDate, status: 'paid', notes: cNotes || undefined } })
+    // Seule la cotisation hebdomadaire est rattachée à une semaine (et compte pour le Ziar annuel)
+    recordContribution({ variables: { dahira_id: dahiraId, member_id: cMemberId, type: cType, amount: parseFloat(cAmount), paid_at: cDate, period: cType === 'cotisation' ? cDate : undefined, status: 'paid', notes: cNotes || undefined } })
   }
 
   return (
@@ -175,6 +191,18 @@ export default function FinancePage() {
             </div>
             <div className="space-y-4">
               <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Type *</label>
+                <div className="grid grid-cols-4 gap-1 rounded-lg bg-gray-100 p-1">
+                  {CONTRIB_TYPES.map(t => (
+                    <button key={t.value} type="button" onClick={() => setCType(t.value)}
+                      className={`rounded-md px-2 py-1.5 text-xs font-semibold transition-colors ${cType === t.value ? 'bg-white text-emerald-700 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+                <p className="mt-1 text-xs text-gray-500">{CONTRIB_TYPES.find(t => t.value === cType)?.hint}</p>
+              </div>
+              <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Membre *</label>
                 <select value={cMemberId} onChange={e => setCMemberId(e.target.value)}
                   className="h-10 w-full rounded-lg border border-gray-300 px-3 text-sm text-gray-900 focus:border-emerald-500 focus:outline-none">
@@ -185,7 +213,8 @@ export default function FinancePage() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Montant (FCFA) *</label>
-                  <Input type="number" min="0" step="50" value={cAmount} onChange={e => setCAmount(e.target.value)} placeholder="200" />
+                  <Input type="number" min="0" step="50" value={cAmount} onChange={e => setCAmount(e.target.value)}
+                    placeholder={String(members.find((m: any) => m.id === cMemberId)?.category?.weekly_amount ?? 200)} />
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Date</label>

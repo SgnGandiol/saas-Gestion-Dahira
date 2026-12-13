@@ -17,6 +17,7 @@ import { GET_CONTRIBUTIONS, GET_EXPENSES } from '@/graphql/queries/finance'
 import { GET_MEMBERS } from '@/graphql/queries/members'
 import { GET_ROTATIONS } from '@/graphql/queries/rotations'
 import { GET_EVENTS, GET_EVENT_CONTRIBUTIONS } from '@/graphql/queries/events'
+import { EventTransportPanel } from '@/components/finance/EventTransportPanel'
 import { EventStatsPanel } from '@/components/finance/EventStatsPanel'
 import { ZiarStatsPanel } from '@/components/finance/ZiarStatsPanel'
 import { RECORD_CONTRIBUTION, CREATE_EXPENSE } from '@/graphql/mutations/finance'
@@ -258,6 +259,7 @@ export default function FinancePage() {
           dahiraId={dahiraId ?? ''}
           onClose={() => setSelectedEventId(null)}
           onSaved={() => { refetchEvents(); setSelectedEventId(null) }}
+          onRefresh={() => refetchEvents()}
         />
       )}
 
@@ -1613,11 +1615,13 @@ function EventFormModal({ dahiraId, members, event, onSubmit, saving, onClose }:
 // DRAWER PAIEMENTS D'ÉVÉNEMENT
 // ─────────────────────────────────────────────────────────────────
 
-function EventPaymentDrawer({ event, dahiraId, onClose, onSaved }: {
+function EventPaymentDrawer({ event, dahiraId, onClose, onSaved, onRefresh }: {
   event: any
   dahiraId: string
   onClose: () => void
   onSaved: () => void
+  /** Rafraîchit la liste des événements sans fermer le tiroir */
+  onRefresh?: () => void
 }) {
   const { data: membersData, loading: loadingMembers } = useQuery(GET_MEMBERS, {
     variables: { dahira_id: dahiraId, first: 500, page: 1 },
@@ -1672,6 +1676,8 @@ function EventPaymentDrawer({ event, dahiraId, onClose, onSaved }: {
   const [activeAmt, setActiveAmt] = useState('')
   const [paying, setPaying]       = useState<Record<string, boolean>>({})
   const [search, setSearch]       = useState('')
+  const hasTransport = (event.transport_amounts?.length ?? 0) > 0
+  const [tab, setTab] = useState<'cotisation' | 'transport'>('cotisation')
 
   function getExpectedAmt(m: any): number {
     return catAmountMap[m.category?.id] ?? 0
@@ -1772,6 +1778,18 @@ function EventPaymentDrawer({ event, dahiraId, onClose, onSaved }: {
             <button onClick={onClose} className="text-gray-400 hover:text-gray-600"><X className="h-5 w-5" /></button>
           </div>
 
+          {hasTransport && (
+            <div className="mb-3 grid grid-cols-2 gap-1 rounded-lg bg-gray-100 p-1">
+              {(['cotisation', 'transport'] as const).map(t => (
+                <button key={t} onClick={() => { setTab(t); setActiveId(null) }}
+                  className={`flex items-center justify-center gap-1.5 rounded-md py-1.5 text-sm font-medium transition-colors ${tab === t ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500'}`}>
+                  {t === 'transport' ? <><Bus className="h-4 w-4" /> Transport</> : 'Cotisation'}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {tab === 'cotisation' && (<>
           <div className="grid grid-cols-3 gap-2 text-center mb-3">
             <div className="rounded-lg bg-gray-50 p-2">
               <p className="text-xs text-gray-500">Objectif</p>
@@ -1798,8 +1816,12 @@ function EventPaymentDrawer({ event, dahiraId, onClose, onSaved }: {
               <span>{Math.round(progressPct)}%</span>
             </div>
           </div>
+          </>)}
         </div>
 
+        {tab === 'transport' ? (
+          <EventTransportPanel eventId={event.id} dahiraId={dahiraId} color={event.color} onSaved={onRefresh} />
+        ) : (<>
         {/* Statistiques par catégorie */}
         <div className="shrink-0 max-h-[40vh] overflow-y-auto">
           <EventStatsPanel eventId={event.id} />
@@ -1908,6 +1930,7 @@ function EventPaymentDrawer({ event, dahiraId, onClose, onSaved }: {
             ))
           )}
         </div>
+        </>)}
 
         <div className="border-t border-gray-100 px-5 py-4 shrink-0">
           <Button variant="ghost" className="w-full text-gray-500" onClick={onClose}>Fermer</Button>

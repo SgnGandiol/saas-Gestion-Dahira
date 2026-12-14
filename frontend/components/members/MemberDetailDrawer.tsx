@@ -4,6 +4,7 @@ import { X, Phone, Mail, Home, Briefcase, Calendar, Star, AlertCircle, Tag } fro
 import { Member, MemberAvailabilityStatus } from '@/types'
 import { MemberAccessSection } from './MemberAccessSection'
 import { MemberProfileHistory } from './MemberProfileHistory'
+import { MemberStaffAccount } from './MemberStaffAccount'
 
 const BACKEND = (process.env.NEXT_PUBLIC_GRAPHQL_URL ?? 'http://localhost:8081/graphql').replace('/graphql', '')
 
@@ -202,6 +203,8 @@ export function MemberDetailDrawer({ member, onClose, onEdit }: MemberDetailDraw
             phone={member.phone}
             isActive={member.is_active}
           />
+
+          <MemberStaffAccount key={`s-${member.id}`} memberId={member.id} current={member.user} />
 
           <MemberProfileHistory key={`h-${member.id}`} memberId={member.id} />
         </div>

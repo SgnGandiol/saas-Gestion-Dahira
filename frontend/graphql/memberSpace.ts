@@ -27,6 +27,8 @@ export interface MemberSelf {
   profile_completion: number
   profile_missing: ProfileField[]
   is_collector: boolean
+  /** Compte du bureau rattaché : bouton « Espace administrateur » */
+  staff_user_id: string | null
   joined_at: string | null
   category: { label: string; weekly_amount: number; color: string } | null
   house: MemberHouse | null
@@ -134,6 +136,7 @@ export const MEMBER_SPACE = gql`
       profile_completion
       profile_missing
       is_collector
+      staff_user_id
       joined_at
       category { label weekly_amount color }
       house { id label address neighborhood }

@@ -20,7 +20,11 @@ import {
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/store/auth.store'
 import { apolloClient } from '@/lib/apollo'
-import { useMutation } from '@apollo/client/react'
+import { useState } from 'react'
+import { useMutation, useQuery } from '@apollo/client/react'
+import { UserRound } from 'lucide-react'
+import { MY_LINKED_MEMBER, switchToMemberSpace } from '@/graphql/memberAccess'
+import { setActiveProfile } from '@/lib/memberProfile'
 import { LOGOUT_MUTATION } from '@/graphql/mutations/auth'
 import { Logo } from '@/components/layout/Logo'
 import { DahiraSelector } from '@/components/layout/DahiraSelector'
@@ -49,6 +53,24 @@ export function Sidebar({ onClose }: SidebarProps) {
   const { activeDahira } = useSuperAdminStore()
   const isSuperAdmin = user?.roles?.includes('super_admin') === true
   const [logoutMutation] = useMutation(LOGOUT_MUTATION)
+  const { data: linked } = useQuery<{ me: { id: string; member: { id: string } | null } | null }>(MY_LINKED_MEMBER)
+  const [switching, setSwitching] = useState(false)
+  const [switchError, setSwitchError] = useState<string | null>(null)
+
+  // Bascule vers l'espace membre du responsable connecté (aucun lien nécessaire)
+  const handleMemberSpace = async () => {
+    const token = useAuthStore.getState().token
+    if (!token) return
+    setSwitching(true)
+    setSwitchError(null)
+    try {
+      setActiveProfile(await switchToMemberSpace(token))
+      window.location.href = '/espace'
+    } catch (e) {
+      setSwitchError((e as Error).message)
+      setSwitching(false)
+    }
+  }
 
   const handleLogout = async () => {
     try {
@@ -152,6 +174,16 @@ export function Sidebar({ onClose }: SidebarProps) {
             <p className="text-xs text-gray-500 truncate">{user?.roles?.[0]}</p>
           </div>
         </div>
+        {linked?.me?.member && (
+          <>
+            <button onClick={handleMemberSpace} disabled={switching}
+              className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-emerald-700 hover:bg-emerald-50 transition-colors disabled:opacity-50">
+              <UserRound className="h-4 w-4" />
+              {switching ? 'Ouverture…' : 'Mon espace membre'}
+            </button>
+            {switchError && <p className="px-3 pb-1 text-xs text-red-600">{switchError}</p>}
+          </>
+        )}
         <button
           onClick={handleLogout}
           className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-gray-600 hover:bg-red-50 hover:text-red-600 transition-colors"

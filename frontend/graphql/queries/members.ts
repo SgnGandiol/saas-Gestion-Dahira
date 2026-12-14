@@ -21,6 +21,7 @@ export const GET_MEMBERS = gql`
         priority_score
         photo_url
         photo_updated_at
+        user { id email }
         house {
           id
           label

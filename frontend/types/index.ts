@@ -43,6 +43,8 @@ export interface Member {
   is_collector?: boolean
   /** Dernière photo envoyée par le membre depuis son espace */
   photo_updated_at?: string | null
+  /** Compte du bureau rattaché (bascule vers l'espace membre) */
+  user?: { id: string; email: string } | null
   account_status: MemberAccountStatus
   availability_status: MemberAvailabilityStatus
   absence_frequency: number

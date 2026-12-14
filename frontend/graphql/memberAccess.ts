@@ -184,11 +184,45 @@ export interface MemberProfileChangeEntry {
   field: string
   before: string | null
   after: string | null
+  /** Fait par le bureau (ex. rattachement du compte) */
+  by_office: boolean
   created_at: string
 }
 
 export const MEMBER_PROFILE_CHANGES = gql`
   query MemberProfileChanges($member_id: ID!) {
-    memberProfileChanges(member_id: $member_id) { id field before after created_at }
+    memberProfileChanges(member_id: $member_id) { id field before after by_office created_at }
   }
 `
+
+// ── Bascule bureau ↔ espace membre ─────────────────────────────
+
+export const LINK_MEMBER_USER = gql`
+  mutation LinkMemberUser($member_id: ID!, $user_id: ID) {
+    linkMemberUser(member_id: $member_id, user_id: $user_id) { id user { id email } }
+  }
+`
+
+export const MY_LINKED_MEMBER = gql`
+  query MyLinkedMember { me { id member { id } } }
+`
+
+/**
+ * Compte du bureau → espace membre. Appel en relatif (/graphql) pour que le cookie
+ * d'appareil soit posé sur l'origine de l'application, comme pour les liens membres.
+ */
+export async function switchToMemberSpace(token: string): Promise<string> {
+  const res = await fetch('/graphql', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ query: 'mutation { switchToMemberSpace { profile { member_id } } }' }),
+  })
+  const body = await res.json().catch(() => ({}))
+  const err = body?.errors?.[0]
+  if (err) {
+    const v = err.extensions?.validation as Record<string, string[]> | undefined
+    throw new Error(v ? Object.values(v)[0][0] : err.message)
+  }
+  return String(body.data.switchToMemberSpace.profile.member_id)
+}

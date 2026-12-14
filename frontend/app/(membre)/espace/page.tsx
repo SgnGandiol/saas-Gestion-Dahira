@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useQuery } from '@apollo/client/react'
-import { Bus, CalendarDays, CheckCircle2, ChevronRight, Home, Pencil, Users, Wallet } from 'lucide-react'
+import { Bus, CalendarDays, CheckCircle2, ChevronRight, Home, Pencil, ShieldCheck, Users, Wallet } from 'lucide-react'
 import { MemberAvatar } from '@/components/membre/MemberAvatar'
 import { MemberAgenda } from '@/components/membre/MemberAgenda'
 import { MemberZiar } from '@/components/membre/MemberZiar'
@@ -16,6 +16,7 @@ import {
   type MemberTransport,
 } from '@/graphql/memberSpace'
 import { clearActiveProfile, getActiveProfile, isUnauthenticated } from '@/lib/memberProfile'
+import { useAuthStore } from '@/store/auth.store'
 
 const TASK_LABELS: Record<string, string> = {
   lecture_khassaides: 'Lecture des khassaides',
@@ -89,6 +90,13 @@ export default function MemberSpacePage() {
   if (!space) return null
 
   const { memberMe: me, myTours: tours, myContributions: contrib } = space
+
+  // Espace administrateur : direct si la session du bureau ouverte ici est la sienne, sinon mot de passe
+  const openAdmin = () => {
+    const { token, user } = useAuthStore.getState()
+    if (token && user?.id != null && String(user.id) === String(me.staff_user_id)) router.push('/dashboard')
+    else router.push('/login?redirect=%2Fdashboard')
+  }
   const transports = space.myTransports ?? []
 
   return (
@@ -110,6 +118,13 @@ export default function MemberSpacePage() {
             </span>
           )}
         </div>
+        {me.staff_user_id && (
+          <button onClick={openAdmin}
+            className="flex shrink-0 flex-col items-center gap-0.5 rounded-xl px-2 py-1.5 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-50">
+            <ShieldCheck className="h-5 w-5" />
+            Admin
+          </button>
+        )}
         <button
           onClick={() => router.push('/profils')}
           className="flex shrink-0 flex-col items-center gap-0.5 rounded-xl px-2 py-1.5 text-[11px] font-semibold text-gray-500 hover:bg-gray-100">

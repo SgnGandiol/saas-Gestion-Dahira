@@ -17,7 +17,8 @@ interface DahiraUser { id: string; name: string; email: string; roles: string[] 
 
 /** Fiche membre : compte du bureau rattaché (bascule entre le tableau de bord et l'espace membre). */
 export function MemberStaffAccount({ memberId, current }: { memberId: string; current: { id: string; email: string } | null | undefined }) {
-  const roles = useAuthStore((s) => s.user?.roles)
+  const me = useAuthStore((s) => s.user)
+  const roles = me?.roles
   const isAdmin = (roles ?? []).some((r) => ADMIN_ROLES.includes(r))
   const dahiraId = useActiveDahiraId()
   const [linked, setLinked] = useState(current ?? null)
@@ -29,7 +30,15 @@ export function MemberStaffAccount({ memberId, current }: { memberId: string; cu
   const [link, { loading }] = useMutation<{ linkMemberUser: { id: string; user: { id: string; email: string } | null } }>(LINK_MEMBER_USER)
 
   if (!isAdmin) return null
-  const users = data?.dahiraUsers ?? []
+  // Le super administrateur n'appartient à aucun dahira : son propre compte est ajouté à la liste,
+  // ainsi que le compte déjà rattaché s'il n'y figure pas.
+  const users: DahiraUser[] = [...(data?.dahiraUsers ?? [])]
+  if (me && roles?.includes('super_admin') && !users.some((u) => String(u.id) === String(me.id))) {
+    users.unshift({ id: String(me.id), name: `${me.name} (moi)`, email: me.email, roles: me.roles })
+  }
+  if (linked && !users.some((u) => String(u.id) === String(linked.id))) {
+    users.unshift({ id: linked.id, name: linked.email, email: linked.email, roles: [] })
+  }
 
   async function change(userId: string) {
     setError(null)

@@ -176,7 +176,9 @@ class MemberAccessResolver
         $user = null;
         if (! empty($args['user_id'])) {
             $user = User::find($args['user_id']);
-            if (! $user || (int) $user->dahira_id !== (int) $member->dahira_id) {
+            // Le super administrateur n'a pas de dahira : seul lui-même peut rattacher son compte
+            $selfSuperAdmin = $user && $user->id === $admin->id && $user->hasRole('super_admin');
+            if (! $user || (! $selfSuperAdmin && (int) $user->dahira_id !== (int) $member->dahira_id)) {
                 throw ValidationException::withMessages(['user_id' => 'Ce compte n\'appartient pas au dahira du membre.']);
             }
             $other = Member::withoutGlobalScope(TenantScope::class)

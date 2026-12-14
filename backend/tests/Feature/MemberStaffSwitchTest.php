@@ -82,6 +82,21 @@ class MemberStaffSwitchTest extends TestCase
         $this->assertSame(2, MemberProfileChange::withoutGlobalScopes()->count());
     }
 
+    public function test_super_admin_without_dahira_links_his_own_account(): void
+    {
+        $super = $this->staff('super_admin');
+        $super->forceFill(['dahira_id' => null])->save();
+
+        // Un administrateur du dahira ne peut pas rattacher le compte du super administrateur
+        $this->assertNotEmpty($this->asUser($this->admin, self::LINK, ['m' => $this->moussa->id, 'u' => $super->id])->json('errors'));
+
+        // Le super administrateur rattache son propre compte, puis bascule
+        $r = $this->asUser($super, self::LINK, ['m' => $this->moussa->id, 'u' => $super->id], $this->dahira->id);
+        $this->assertNull($r->json('errors'), json_encode($r->json('errors')));
+        $this->assertSame($super->id, $this->moussa->fresh()->user_id);
+        $this->assertSame((string) $this->moussa->id, (string) $this->asUser($super, self::SWITCH)->json('data.switchToMemberSpace.profile.member_id'));
+    }
+
     public function test_switch_is_refused_without_an_active_linked_member(): void
     {
         $this->assertStringContainsString('Aucune fiche', json_encode($this->asUser($this->admin, self::SWITCH)->json('errors'), JSON_UNESCAPED_UNICODE));
@@ -113,12 +128,13 @@ class MemberStaffSwitchTest extends TestCase
         return $u;
     }
 
-    private function asUser(User $user, string $query, array $variables = []): TestResponse
+    private function asUser(User $user, string $query, array $variables = [], ?int $tenant = null): TestResponse
     {
         Auth::forgetGuards();
         app(TenantManager::class)->clear();
         $token = $user->createToken('t')->plainTextToken;
+        $headers = ['Authorization' => "Bearer $token"] + ($tenant ? ['X-Tenant-ID' => (string) $tenant] : []);
 
-        return $this->postJson('/graphql', ['query' => $query, 'variables' => $variables], ['Authorization' => "Bearer $token"]);
+        return $this->postJson('/graphql', ['query' => $query, 'variables' => $variables], $headers);
     }
 }

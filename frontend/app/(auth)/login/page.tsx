@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { useMutation, useApolloClient } from '@apollo/client/react'
+import { ApolloProvider, useMutation, useApolloClient } from '@apollo/client/react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -12,6 +12,9 @@ import { Input } from '@/components/ui/input'
 import { useAuthStore } from '@/store/auth.store'
 import { LOGIN_MUTATION } from '@/graphql/mutations/auth'
 import { Logo } from '@/components/layout/Logo'
+import { CodeForm } from '@/components/membre/CodeForm'
+import { memberApolloClient } from '@/lib/memberApollo'
+import { setActiveProfile } from '@/lib/memberProfile'
 
 const schema = z.object({
   email: z.string().email('Email invalide'),
@@ -73,6 +76,9 @@ export default function LoginPage() {
     }
   )
 
+  // Onglets : bureau (email + mot de passe) ou membre (code reçu du bureau)
+  const [tab, setTab] = useState<'bureau' | 'membre'>('bureau')
+
   const onSubmit = (data: FormData) => {
     setServerError('')
     login({ variables: data })
@@ -92,7 +98,32 @@ export default function LoginPage() {
           </p>
         </div>
 
-        {/* Formulaire */}
+        {/* Onglets */}
+        <div className="mb-4 grid grid-cols-2 gap-1 rounded-2xl bg-gray-200/60 p-1" role="tablist" aria-label="Type de connexion">
+          {([['bureau', 'Bureau'], ['membre', 'Membre']] as const).map(([id, label]) => (
+            <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
+              className={`rounded-xl py-2.5 text-sm font-semibold transition-colors ${tab === id ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {/* Membre : code de connexion */}
+        {tab === 'membre' && (
+          <div className="rounded-2xl border border-gray-200 bg-white p-8 shadow-sm">
+            <ApolloProvider client={memberApolloClient}>
+              <CodeForm onSuccess={(p) => { setActiveProfile(p.member_id); router.push('/espace') }} />
+            </ApolloProvider>
+            <div className="pt-4 text-center">
+              <Link href="/profils" className="text-sm font-medium text-emerald-600 transition-colors hover:text-emerald-700">
+                Déjà connecté sur cet appareil ? Choisir mon profil
+              </Link>
+            </div>
+          </div>
+        )}
+
+        {/* Bureau : formulaire */}
+        {tab === 'bureau' && (
         <div className="rounded-2xl border border-gray-200 bg-white p-8 shadow-sm">
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-5 text-black">
             <Input
@@ -128,6 +159,7 @@ export default function LoginPage() {
           </form>
 
         </div>
+        )}
       </div>
     </div>
   )

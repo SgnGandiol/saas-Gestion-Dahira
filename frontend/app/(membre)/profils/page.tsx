@@ -1,7 +1,7 @@
 'use client'
 
-import { useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { Suspense, useState } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { useMutation, useQuery } from '@apollo/client/react'
 import { ChevronRight, Plus, Trash2, X } from 'lucide-react'
 import { Logo } from '@/components/layout/Logo'
@@ -12,7 +12,18 @@ import { clearActiveProfile, getActiveProfile, setActiveProfile } from '@/lib/me
 
 /** « Qui êtes-vous ? » : profils de la famille enregistrés sur ce téléphone. */
 export default function ProfilesPage() {
+  // useSearchParams : nécessite une limite Suspense au prérendu
+  return (
+    <Suspense fallback={null}>
+      <Profiles />
+    </Suspense>
+  )
+}
+
+function Profiles() {
   const router = useRouter()
+  // Code reçu par QR code (« Connecter un autre appareil ») : /profils?code=123456
+  const urlCode = useSearchParams().get('code') ?? undefined
   const [adding, setAdding] = useState(false)
   const [editing, setEditing] = useState(false)
   const [confirmId, setConfirmId] = useState<string | null>(null)
@@ -23,7 +34,7 @@ export default function ProfilesPage() {
   const [remove, { loading: removing }] = useMutation(REMOVE_DEVICE_PROFILE)
 
   const profiles = data?.deviceProfiles ?? []
-  const showCode = adding || (!loading && profiles.length === 0)
+  const showCode = adding || !!urlCode || (!loading && profiles.length === 0)
 
   function open(memberId: string) {
     setActiveProfile(memberId)
@@ -110,7 +121,7 @@ export default function ProfilesPage() {
               </button>
             </div>
           )}
-          <CodeForm onSuccess={(p) => open(p.member_id)} />
+          <CodeForm initialCode={urlCode} onSuccess={(p) => open(p.member_id)} />
         </div>
       ) : profiles.length > 0 && (
         <div className="mt-6 flex items-center justify-between">

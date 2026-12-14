@@ -1,35 +1,50 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useMutation } from '@apollo/client/react'
 import { REDEEM_LOGIN_CODE, type DeviceProfile } from '@/graphql/memberSpace'
 
 interface Props {
   onSuccess: (profile: DeviceProfile) => void
+  /** Code reçu dans l'adresse (QR code) : saisi et validé automatiquement */
+  initialCode?: string
 }
 
 /**
  * Saisie d'un code : code permanent de 8 caractères (reçu du bureau avec le lien)
  * ou code de transfert à 6 chiffres (affiché sur un autre appareil déjà connecté).
  */
-export function CodeForm({ onSuccess }: Props) {
-  const [code, setCode] = useState('')
+export function CodeForm({ onSuccess, initialCode }: Props) {
+  const [code, setCode] = useState(initialCode ?? '')
   const [redeem, { loading, error }] =
     useMutation<{ redeemLoginCode: { profile: DeviceProfile } }>(REDEEM_LOGIN_CODE)
 
   const clean = code.toUpperCase().replace(/[^A-Z0-9]/g, '')
   const valid = clean.length === 6 || clean.length === 8
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault()
-    if (!valid) return
+  async function send(value: string) {
     try {
-      const res = await redeem({ variables: { code: clean } })
+      const res = await redeem({ variables: { code: value } })
       if (res.data) onSuccess(res.data.redeemLoginCode.profile)
     } catch {
       // message affiché via `error`
     }
   }
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault()
+    if (valid) send(clean)
+  }
+
+  // QR code scanné : validation automatique, une seule fois
+  const autoSent = useRef(false)
+  useEffect(() => {
+    const c = (initialCode ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')
+    if (autoSent.current || (c.length !== 6 && c.length !== 8)) return
+    autoSent.current = true
+    send(c)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialCode])
 
   return (
     <form onSubmit={submit} className="space-y-3">

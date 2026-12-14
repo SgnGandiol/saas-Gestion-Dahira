@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import QRCode from 'qrcode'
 import { useRouter } from 'next/navigation'
 import { useMutation, useQuery } from '@apollo/client/react'
 import { Laptop, LogOut, MonitorSmartphone, ShieldAlert, Smartphone, Tablet } from 'lucide-react'
@@ -28,13 +29,22 @@ export function MemberDevices() {
     useMutation<{ issueTransferCode: { code: string; expires_at: string } }>(ISSUE_TRANSFER_CODE)
   const [revoke, { loading: revoking }] = useMutation<{ revokeMyDevice: MyDevice[] }>(REVOKE_MY_DEVICE)
   const [origin, setOrigin] = useState('')
+  const [qr, setQr] = useState<string | null>(null)
 
   const devices = data?.myDevices ?? []
   const code = codeData?.issueTransferCode
 
   async function connectOther() {
     setOrigin(window.location.origin)
-    await issue().catch(() => null)
+    setQr(null)
+    const res = await issue().catch(() => null)
+    const c = res?.data?.issueTransferCode.code
+    if (c) {
+      // Scanné avec l'autre appareil : ouvre /profils et connecte directement
+      QRCode.toDataURL(`${window.location.origin}/profils?code=${c}`, { width: 200, margin: 1, color: { dark: '#064e3b', light: '#ffffff' } })
+        .then(setQr)
+        .catch(() => setQr(null))
+    }
   }
 
   async function disconnect(d: MyDevice) {
@@ -60,8 +70,20 @@ export function MemberDevices() {
       {/* Connecter un autre appareil */}
       {code ? (
         <div className="mb-3 rounded-2xl bg-emerald-50 p-4 text-center">
+          <div className="-mt-1 mb-1 flex justify-end">
+            <button onClick={connectOther} disabled={issuing} className="text-xs font-semibold text-emerald-700 underline disabled:opacity-50">
+              Nouveau code
+            </button>
+          </div>
+          <p className="text-sm font-semibold text-emerald-900">Scannez ce QR code avec l&apos;autre appareil :</p>
+          <div className="my-3 flex justify-center">
+            {qr
+              // eslint-disable-next-line @next/next/no-img-element -- image générée en data URL
+              ? <img src={qr} alt="QR code de connexion d'un autre appareil" width={200} height={200} className="rounded-xl border border-emerald-100 bg-white p-1" />
+              : <div className="h-[200px] w-[200px] animate-pulse rounded-xl bg-emerald-100" />}
+          </div>
           <p className="text-sm text-emerald-900">
-            Sur l&apos;autre appareil, ouvrez <span className="font-semibold">{origin.replace(/^https?:\/\//, '')}/profils</span> et saisissez :
+            ou ouvrez <span className="font-semibold">{origin.replace(/^https?:\/\//, '')}/profils</span> et saisissez :
           </p>
           <p className="my-2 font-mono text-3xl font-bold tracking-[0.25em] text-emerald-900">
             {code.code.slice(0, 3)} {code.code.slice(3)}

@@ -394,6 +394,8 @@ type Member {
     is_collector: Boolean!
     notes: String
     photo_url: String
+    "Dernière photo envoyée par le membre lui-même."
+    photo_updated_at: DateTime
     account_status: MemberAccountStatus!
     availability_status: MemberAvailabilityStatus!
     absence_frequency: Int!
@@ -1090,8 +1092,14 @@ type MemberSelf {
     full_name: String!
     phone: String
     gender: Gender!
+    email: String
+    profession: String
     photo_url: String
     joined_at: Date
+    "Profil rempli pour la carte de membre (0–100) : photo 40, téléphone, profession, email 20 chacun."
+    profile_completion: Int!
+    "Champs manquants : photo_url, phone, profession, email."
+    profile_missing: [String!]!
     category: MemberSelfCategory
     house: MemberHouse
     "Membre autorisé à encaisser (financier)."
@@ -1813,4 +1821,42 @@ type CollectorEntry {
     "Encore corrigeable / annulable par le financier."
     editable: Boolean!
     editable_until: DateTime
+}
+
+# ── Espace membre — mon profil ──────────────────────────────────
+
+extend type Mutation {
+    """
+    Le membre complète ou corrige son profil (appliqué directement, journalisé).
+    Champ absent = inchangé. Photo : POST /api/member/me/photo.
+    """
+    updateMyProfile(input: MyProfileInput!): MemberSelf!
+        @guard(with: ["member"])
+        @throttle(maxAttempts: 20, decayMinutes: 1)
+        @field(resolver: "App\\GraphQL\\Member\\MemberSpaceResolver@updateProfile")
+}
+
+input MyProfileInput {
+    first_name: String @rules(apply: ["sometimes", "string", "max:80"])
+    last_name: String @rules(apply: ["sometimes", "string", "max:80"])
+    phone: String @rules(apply: ["nullable", "string", "max:25"])
+    email: String @rules(apply: ["nullable", "string", "max:150"])
+    gender: Gender
+    profession: String @rules(apply: ["nullable", "string", "max:100"])
+}
+
+extend type Query {
+    "Bureau : modifications faites par le membre sur son profil."
+    memberProfileChanges(member_id: ID!): [MemberProfileChangeEntry!]!
+        @guard(with: ["sanctum"])
+        @field(resolver: "App\\GraphQL\\Member\\MemberAccessResolver@profileChanges")
+}
+
+type MemberProfileChangeEntry {
+    id: ID!
+    "first_name, last_name, phone, email, gender, profession, photo_url"
+    field: String!
+    before: String
+    after: String
+    created_at: DateTime!
 }

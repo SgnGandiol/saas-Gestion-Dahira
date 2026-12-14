@@ -15,3 +15,8 @@ Route::post('/webhooks/twilio/status', [TwilioWebhookController::class, 'status'
 Route::middleware('auth:sanctum')->group(function () {
     Route::post('/member-photo', [UploadController::class, 'memberPhoto']);
 });
+
+// Espace membre : photo de profil (cookie d'appareil + X-Member-Profile)
+Route::middleware(['auth:member', 'throttle:10,1'])->group(function () {
+    Route::post('/member/me/photo', [UploadController::class, 'myPhoto']);
+});

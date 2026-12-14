@@ -14,6 +14,7 @@ use App\GraphQL\Queries\ZiarStatsQuery;
 use Carbon\CarbonImmutable;
 use App\Models\Rotation;
 use App\Services\MemberLoginService;
+use App\Services\MemberProfileService;
 use Illuminate\Support\Facades\Auth;
 
 /**
@@ -35,9 +36,13 @@ class MemberSpaceResolver
             'last_name'  => $m->last_name,
             'full_name'  => trim("{$m->first_name} {$m->last_name}"),
             'phone'      => $m->phone,
+            'email'      => $m->email,
+            'profession' => $m->profession,
             'gender'     => $m->gender,
             'photo_url'  => $m->photo_url,
             'joined_at'  => $m->joined_at,
+            'profile_completion' => MemberProfileService::completion($m)['percent'],
+            'profile_missing'    => MemberProfileService::completion($m)['missing'],
             'is_collector' => (bool) $m->is_collector,
             'category'   => $m->category ? [
                 'label'         => $m->category->label,
@@ -244,6 +249,14 @@ class MemberSpaceResolver
             'code'       => $issued['code'],
             'expires_at' => $issued['link']->expires_at,
         ];
+    }
+
+    /** Le membre complète ou corrige son profil (appliqué directement, journalisé). */
+    public function updateProfile(null $root, array $args): array
+    {
+        app(MemberProfileService::class)->update($this->member(), $args['input']);
+
+        return $this->me();
     }
 
     /** Appareils connectés du membre : celui-ci d'abord, puis du plus récent au plus ancien. */

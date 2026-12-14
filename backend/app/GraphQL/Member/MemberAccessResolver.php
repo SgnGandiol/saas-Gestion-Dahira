@@ -5,6 +5,7 @@ namespace App\GraphQL\Member;
 use App\Models\Member;
 use App\Models\MemberDevice;
 use App\Models\MemberLoginLink;
+use App\Models\MemberProfileChange;
 use App\Models\Scopes\TenantScope;
 use App\Models\User;
 use App\Services\MemberLoginService;
@@ -156,6 +157,21 @@ class MemberAccessResolver
                 'last_seen_at'   => $m->last_seen_at,
             ];
         })->all();
+    }
+
+    /** Modifications faites par le membre sur son profil (plus récentes d'abord). */
+    public function profileChanges(null $root, array $args): array
+    {
+        $member = $this->member($this->authorize(), $args['member_id']);
+
+        return MemberProfileChange::where('member_id', $member->id)
+            ->latest('id')
+            ->limit(100)
+            ->get()
+            ->map(fn (MemberProfileChange $c) => [
+                'id' => $c->id, 'field' => $c->field, 'before' => $c->before, 'after' => $c->after, 'created_at' => $c->created_at,
+            ])
+            ->all();
     }
 
     public function devices(null $root, array $args): array

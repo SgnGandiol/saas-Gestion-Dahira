@@ -29,12 +29,13 @@ class Member extends Model implements AuthenticatableContract
         'gender', 'profession', 'joined_at',
         'is_active', 'notes', 'photo_url',
         'availability_status', 'absence_frequency', 'priority_score',
-        'account_status', 'is_collector',
+        'account_status', 'is_collector', 'photo_updated_at',
     ];
 
     protected $casts = [
         'is_active'         => 'boolean',
         'is_collector'      => 'boolean',
+        'photo_updated_at'  => 'datetime',
         'joined_at'         => 'date',
         'absence_frequency' => 'integer',
         'priority_score'    => 'float',

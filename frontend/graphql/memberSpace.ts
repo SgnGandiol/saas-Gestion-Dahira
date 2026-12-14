@@ -157,3 +157,25 @@ export const ISSUE_TRANSFER_CODE = gql`
     }
   }
 `
+
+// ── Mes appareils ──────────────────────────────────────────────
+
+export interface MyDevice {
+  id: string
+  label: string
+  last_used_at: string | null
+  created_at: string
+  current: boolean
+}
+
+export const MY_DEVICES = gql`
+  query MyDevices {
+    myDevices { id label last_used_at created_at current }
+  }
+`
+
+export const REVOKE_MY_DEVICE = gql`
+  mutation RevokeMyDevice($id: ID!) {
+    revokeMyDevice(id: $id) { id label last_used_at created_at current }
+  }
+`

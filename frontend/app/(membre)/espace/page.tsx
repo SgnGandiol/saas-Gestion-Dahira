@@ -8,6 +8,7 @@ import { InstallPrompt } from '@/components/membre/InstallPrompt'
 import { MemberAvatar } from '@/components/membre/MemberAvatar'
 import { MemberAgenda } from '@/components/membre/MemberAgenda'
 import { MemberZiar } from '@/components/membre/MemberZiar'
+import { MemberDevices } from '@/components/membre/MemberDevices'
 import {
   MEMBER_SPACE,
   type MemberContributionSummary,
@@ -280,6 +281,8 @@ export default function MemberSpacePage() {
           Votre foyer : {me.house.label ?? me.house.address}
         </p>
       )}
+
+      <MemberDevices />
     </div>
   )
 }

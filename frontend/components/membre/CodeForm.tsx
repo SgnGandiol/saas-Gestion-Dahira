@@ -8,19 +8,23 @@ interface Props {
   onSuccess: (profile: DeviceProfile) => void
 }
 
-/** Saisie du code à 6 chiffres reçu de l'admin (indispensable sur iPhone). */
+/**
+ * Saisie d'un code : code permanent de 8 caractères (reçu du bureau avec le lien)
+ * ou code de transfert à 6 chiffres (affiché sur un autre appareil déjà connecté).
+ */
 export function CodeForm({ onSuccess }: Props) {
   const [code, setCode] = useState('')
   const [redeem, { loading, error }] =
     useMutation<{ redeemLoginCode: { profile: DeviceProfile } }>(REDEEM_LOGIN_CODE)
 
-  const digits = code.replace(/\D/g, '')
+  const clean = code.toUpperCase().replace(/[^A-Z0-9]/g, '')
+  const valid = clean.length === 6 || clean.length === 8
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
-    if (digits.length !== 6) return
+    if (!valid) return
     try {
-      const res = await redeem({ variables: { code: digits } })
+      const res = await redeem({ variables: { code: clean } })
       if (res.data) onSuccess(res.data.redeemLoginCode.profile)
     } catch {
       // message affiché via `error`
@@ -34,25 +38,28 @@ export function CodeForm({ onSuccess }: Props) {
       </label>
       <input
         id="member-code"
-        inputMode="numeric"
         autoComplete="one-time-code"
-        maxLength={7}
-        placeholder="123 456"
+        autoCapitalize="characters"
+        autoCorrect="off"
+        spellCheck={false}
+        maxLength={10}
+        placeholder="K7P4-XM9C"
         value={code}
-        onChange={(e) => setCode(e.target.value)}
-        className="h-14 w-full rounded-2xl border border-gray-200 bg-white text-center font-mono text-2xl tracking-[0.3em] text-gray-900 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+        onChange={(e) => setCode(e.target.value.toUpperCase())}
+        className="h-14 w-full rounded-2xl border border-gray-200 bg-white text-center font-mono text-2xl tracking-[0.2em] text-gray-900 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
       />
       {error && <p className="text-sm text-red-600">{error.message}</p>}
       <button
         type="submit"
-        disabled={loading || digits.length !== 6}
+        disabled={loading || !valid}
         className="flex h-12 w-full items-center justify-center rounded-2xl bg-emerald-600 text-base font-semibold text-white transition-colors hover:bg-emerald-700 disabled:opacity-50">
         {loading
           ? <span className="h-5 w-5 animate-spin rounded-full border-2 border-white border-t-transparent" />
           : 'Valider'}
       </button>
       <p className="text-xs text-gray-400">
-        Le code vous est envoyé par le responsable du dahira, avec votre lien de connexion.
+        Code de 8 caractères reçu du bureau avec votre lien, ou code à 6 chiffres affiché
+        sur un autre de vos appareils déjà connecté (« Connecter un autre appareil »).
       </p>
     </form>
   )

@@ -64,7 +64,8 @@ export default function LoginLinkPage() {
 
       <p className="mt-10 text-xs text-gray-400">
         Sur iPhone, si vous avez installé l&apos;application sur l&apos;écran d&apos;accueil,
-        ouvrez-la et saisissez plutôt le code à 6 chiffres reçu avec ce lien.
+        ouvrez-la et saisissez plutôt le code reçu avec ce lien. Ce lien sert aussi
+        sur vos autres appareils (tablette, ordinateur).
       </p>
     </div>
   )

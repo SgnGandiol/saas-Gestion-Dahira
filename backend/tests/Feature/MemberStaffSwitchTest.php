@@ -76,7 +76,12 @@ class MemberStaffSwitchTest extends TestCase
         $this->asUser($this->admin, self::LINK, ['m' => $this->moussa->id, 'u' => $tresorier->id]);
         $this->assertStringContainsString('Moussa', json_encode($this->asUser($this->admin, self::LINK, ['m' => $other->id, 'u' => $tresorier->id])->json('errors'), JSON_UNESCAPED_UNICODE));
 
-        // Détacher
+        // Détacher : refusé tant que le compte de l'équipe est actif (pas d'équipe sans fiche)
+        $this->assertNotEmpty($this->asUser($this->admin, self::LINK, ['m' => $this->moussa->id, 'u' => null])->json('errors'));
+        $this->assertSame($tresorier->id, $this->moussa->fresh()->user_id);
+
+        // Compte désactivé : la fiche peut être détachée
+        $tresorier->forceFill(['deactivated_at' => now()])->save();
         $this->asUser($this->admin, self::LINK, ['m' => $this->moussa->id, 'u' => null]);
         $this->assertNull($this->moussa->fresh()->user_id);
         $this->assertSame(2, MemberProfileChange::withoutGlobalScopes()->count());

@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { ApolloProvider, useMutation, useApolloClient } from '@apollo/client/react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { apolloErrorMessage } from '@/lib/utils'
 import { z } from 'zod'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
@@ -17,7 +18,8 @@ import { memberApolloClient } from '@/lib/memberApollo'
 import { setActiveProfile } from '@/lib/memberProfile'
 
 const schema = z.object({
-  email: z.string().email('Email invalide'),
+  // Email ou téléphone (comptes de l'équipe créés depuis une fiche de membre)
+  identifier: z.string().trim().min(6, 'Saisissez votre email ou votre téléphone'),
   password: z.string().min(6, 'Mot de passe trop court'),
 })
 type FormData = z.infer<typeof schema>
@@ -61,7 +63,7 @@ export default function LoginPage() {
     resolver: zodResolver(schema),
   })
 
-  const [login, { loading }] = useMutation<LoginResponse, { email: string; password: string }>(
+  const [login, { loading }] = useMutation<LoginResponse, { identifier: string; password: string }>(
     LOGIN_MUTATION,
     {
       onCompleted: (data) => {
@@ -76,7 +78,7 @@ export default function LoginPage() {
         }, 100)
       },
       onError: (err) => {
-        const message = err?.message || 'Erreur de connexion'
+        const message = apolloErrorMessage(err) || 'Erreur de connexion'
         setServerError(message)
       },
     }
@@ -139,11 +141,13 @@ export default function LoginPage() {
         <div className="rounded-2xl border border-gray-200 bg-white p-8 shadow-sm">
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-5 text-black">
             <Input
-              label="Adresse email"
-              type="email"
-              placeholder="admin@dahira.sn"
-              error={errors.email?.message}
-              {...register('email')}
+              label="Email ou téléphone"
+              type="text"
+              inputMode="email"
+              autoComplete="username"
+              placeholder="77 123 45 67 ou admin@dahira.sn"
+              error={errors.identifier?.message}
+              {...register('identifier')}
             />
             <Input
               label="Mot de passe"

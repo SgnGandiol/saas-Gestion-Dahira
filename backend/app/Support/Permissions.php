@@ -120,5 +120,6 @@ final class Permissions
         'updateDahira' => self::DAHIRA_SETTINGS,
         'linkMemberUser' => self::USERS_MANAGE,
         'createStaffUser' => self::USERS_MANAGE, 'updateStaffUser' => self::USERS_MANAGE,
+        'setStaffUserActive' => self::USERS_MANAGE,
     ];
 }

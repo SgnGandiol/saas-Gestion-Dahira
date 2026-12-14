@@ -4,6 +4,7 @@ namespace App\GraphQL\Mutations;
 
 use App\Models\Dahira;
 use App\Models\User;
+use App\Support\Phone;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -17,7 +18,15 @@ final class AuthMutation
      */
     public function login(null $root, array $args): array
     {
-        $user = User::where('email', $args['email'])->first();
+        // Identifiant : email ou téléphone (comptes de l'équipe créés depuis une fiche de membre)
+        $identifier = trim((string) ($args['identifier'] ?? $args['email'] ?? ''));
+        if (str_contains($identifier, '@')) {
+            $user = User::where('email', mb_strtolower($identifier))->first()
+                ?? User::where('email', $identifier)->first();
+        } else {
+            $phone = Phone::normalize($identifier);
+            $user = $phone ? User::where('phone', $phone)->first() : null;
+        }
 
         // Always run Hash::check to avoid timing attacks (constant-time comparison)
         $passwordValid = Hash::check(
@@ -28,6 +37,12 @@ final class AuthMutation
         if (! $user || ! $passwordValid) {
             throw ValidationException::withMessages([
                 'email' => ['Les identifiants sont incorrects.'],
+            ]);
+        }
+
+        if (! $user->isActive()) {
+            throw ValidationException::withMessages([
+                'email' => ['Ce compte a été désactivé. Contactez l\'administrateur du dahira.'],
             ]);
         }
 

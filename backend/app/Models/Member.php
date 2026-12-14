@@ -31,6 +31,12 @@ class Member extends Model implements AuthenticatableContract
             MemberDevice::withoutGlobalScopes()->where('member_id', $member->id)->whereNull('revoked_at')
                 ->update(['revoked_at' => now(), 'revoked_reason' => 'admin']);
             if ($member->user_id !== null) {
+                // Pas d'équipe sans fiche de membre : le compte du bureau est désactivé
+                $account = User::find($member->user_id);
+                if ($account && ! $account->hasRole('super_admin')) {
+                    $account->forceFill(['deactivated_at' => $account->deactivated_at ?? now()])->save();
+                    $account->tokens()->delete();
+                }
                 // SoftDeletes n'enregistre que deleted_at : sauvegarde explicite
                 $member->forceFill(['user_id' => null])->saveQuietly();
             }

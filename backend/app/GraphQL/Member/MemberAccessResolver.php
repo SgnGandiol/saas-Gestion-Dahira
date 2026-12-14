@@ -188,7 +188,12 @@ class MemberAccessResolver
             }
         }
 
-        $before = $member->user_id ? User::find($member->user_id)?->email : null;
+        $current = $member->user_id ? User::find($member->user_id) : null;
+        if ($current && (int) $current->id !== (int) $user?->id && $current->isActive()
+            && ! $current->hasRole('super_admin') && $current->hasAnyRole(Permissions::STAFF_ROLES)) {
+            throw ValidationException::withMessages(['user_id' => "{$current->name} fait partie de l'équipe : désactivez d'abord son compte (Paramètres → Équipe dirigeante)."]);
+        }
+        $before = $current?->email ?? $current?->phone;
         if ((int) $member->user_id === (int) $user?->id) {
             return $member;
         }
@@ -196,7 +201,7 @@ class MemberAccessResolver
         DB::transaction(function () use ($member, $user, $before, $admin) {
             MemberProfileChange::withoutGlobalScope(TenantScope::class)->create([
                 'dahira_id' => $member->dahira_id, 'member_id' => $member->id, 'field' => 'user_id',
-                'before' => $before, 'after' => $user?->email, 'actor_user_id' => $admin->id,
+                'before' => $before, 'after' => $user?->email ?? $user?->phone, 'actor_user_id' => $admin->id,
             ]);
             $member->forceFill(['user_id' => $user?->id])->save();
         });

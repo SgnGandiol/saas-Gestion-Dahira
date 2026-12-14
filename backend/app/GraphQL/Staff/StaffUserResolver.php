@@ -2,7 +2,11 @@
 
 namespace App\GraphQL\Staff;
 
+use App\Models\Member;
+use App\Models\MemberProfileChange;
+use App\Models\Scopes\TenantScope;
 use App\Models\User;
+use App\Support\Phone;
 use App\Support\Permissions;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Auth;
@@ -26,23 +30,56 @@ final class StaffUserResolver
         ])->values()->all();
     }
 
+    /**
+     * Un membre du dahira rejoint l'équipe : compte créé depuis sa fiche
+     * (nom, téléphone de connexion, email s'il en a un) et rattaché à elle.
+     */
     public function create(null $root, array $args): User
     {
         $admin = $this->authorize();
         $input = $args['input'];
-        $dahiraId = (int) $input['dahira_id'];
-        $this->assertDahira($admin, $dahiraId);
         $role = $this->role($input['role']);
 
-        return DB::transaction(function () use ($input, $dahiraId, $role) {
+        // TenantScope + contrôle explicite du dahira
+        $member = Member::find($input['member_id']);
+        if (! $member) {
+            throw ValidationException::withMessages(['member_id' => 'Membre introuvable.']);
+        }
+        $this->assertDahira($admin, (int) $member->dahira_id);
+        if (! $member->is_active) {
+            throw ValidationException::withMessages(['member_id' => 'Ce membre est inactif.']);
+        }
+        if ($member->user_id) {
+            throw ValidationException::withMessages(['member_id' => "{$member->first_name} {$member->last_name} a déjà un compte du bureau."]);
+        }
+
+        $phone = Phone::normalize($member->phone);
+        if ($phone === null) {
+            throw ValidationException::withMessages(['member_id' => 'Ce membre n\'a pas de téléphone valide : complétez sa fiche, c\'est son identifiant de connexion.']);
+        }
+        if (User::where('phone', $phone)->exists()) {
+            throw ValidationException::withMessages(['member_id' => 'Ce téléphone est déjà l\'identifiant d\'un autre compte.']);
+        }
+        $email = $member->email ? mb_strtolower(trim($member->email)) : null;
+        if ($email && User::where('email', $email)->exists()) {
+            $email = null; // email déjà pris par un autre compte : connexion par téléphone uniquement
+        }
+
+        return DB::transaction(function () use ($input, $member, $role, $phone, $email, $admin) {
             $user = User::create([
-                'name'      => trim($input['name']),
-                'email'     => mb_strtolower(trim($input['email'])),
+                'name'      => trim("{$member->first_name} {$member->last_name}"),
+                'email'     => $email,
+                'phone'     => $phone,
                 'password'  => Hash::make($input['password']),
-                'dahira_id' => $dahiraId,
+                'dahira_id' => $member->dahira_id,
             ]);
             $user->syncRoles([$role]);
             $user->syncPermissions($this->extra($role, $input['permissions'] ?? []));
+            $member->forceFill(['user_id' => $user->id])->save();
+            MemberProfileChange::withoutGlobalScope(TenantScope::class)->create([
+                'dahira_id' => $member->dahira_id, 'member_id' => $member->id, 'field' => 'user_id',
+                'before' => null, 'after' => $phone, 'actor_user_id' => $admin->id,
+            ]);
 
             return $user->fresh();
         });
@@ -70,6 +107,41 @@ final class StaffUserResolver
         });
 
         return $user->fresh();
+    }
+
+    /** Désactive (connexion refusée, sessions coupées) ou réactive un compte de l'équipe. */
+    public function setActive(null $root, array $args): User
+    {
+        $admin = $this->authorize();
+        $user = User::findOrFail($args['id']);
+
+        if ($user->hasRole('super_admin')) {
+            throw new AuthorizationException('Le compte du super administrateur ne se désactive pas ici.');
+        }
+        $this->assertDahira($admin, (int) $user->dahira_id);
+        if ($user->id === $admin->id) {
+            throw ValidationException::withMessages(['id' => 'Vous ne pouvez pas désactiver votre propre compte.']);
+        }
+
+        $active = (bool) $args['active'];
+        if (! $active && $user->hasRole('admin') && ! $this->otherActiveAdmin($user)) {
+            throw ValidationException::withMessages(['id' => 'C\'est le dernier administrateur actif du dahira : nommez-en un autre avant.']);
+        }
+
+        DB::transaction(function () use ($user, $active) {
+            $user->forceFill(['deactivated_at' => $active ? null : now()])->save();
+            if (! $active) {
+                $user->tokens()->delete();
+            }
+        });
+
+        return $user->fresh();
+    }
+
+    private function otherActiveAdmin(User $user): bool
+    {
+        return User::role('admin')->where('dahira_id', $user->dahira_id)
+            ->where('id', '!=', $user->id)->whereNull('deactivated_at')->exists();
     }
 
     private function authorize(): User

@@ -19,7 +19,7 @@ class User extends Authenticatable
     protected $guard_name = 'web';
 
     protected $fillable = [
-        'name', 'email', 'password', 'dahira_id',
+        'name', 'email', 'phone', 'password', 'dahira_id',
     ];
 
     protected $hidden = [
@@ -31,12 +31,18 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password'          => 'hashed',
+            'deactivated_at'    => 'datetime',
         ];
     }
 
     public function dahira(): BelongsTo
     {
         return $this->belongsTo(Dahira::class);
+    }
+
+    public function isActive(): bool
+    {
+        return $this->deactivated_at === null;
     }
 
     /** Toutes les permissions (rôle + individuelles) ; super_admin : tout le catalogue. */

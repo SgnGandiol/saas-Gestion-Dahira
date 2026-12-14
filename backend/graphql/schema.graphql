@@ -92,7 +92,8 @@ type Query {
 # ─────────────────────────────────────────────────────────────
 type Mutation {
     # ── Auth ────────────────────────────────────────────────
-    login(email: String! @rules(apply: ["email"]), password: String!): AuthPayload!
+    "Connexion du bureau : identifier = email ou téléphone (email : ancien nom de l'argument)."
+    login(identifier: String, email: String, password: String!): AuthPayload!
         @field(resolver: "App\\GraphQL\\Mutations\\AuthMutation@login")
 
     register(
@@ -324,7 +325,9 @@ type DashboardStats {
 type User {
     id: ID!
     name: String!
-    email: String!
+    email: String
+    "Téléphone de connexion (comptes créés depuis une fiche de membre)."
+    phone: String
     dahira: Dahira @belongsTo
     member: Member @hasOne
     roles: [String!]!
@@ -335,6 +338,8 @@ type User {
     "Permissions individuelles, en plus de celles du rôle."
     direct_permissions: [String!]!
         @method(name: "directPermissionNames")
+    "Compte désactivé : connexion refusée (null = actif)."
+    deactivated_at: DateTime
     created_at: DateTime!
     updated_at: DateTime!
 }
@@ -1904,7 +1909,7 @@ type PermissionInfo {
 }
 
 extend type Mutation {
-    "Crée un compte du bureau dans son dahira (rôle + permissions individuelles en plus)."
+    "Fait entrer un membre du dahira dans l'équipe : compte (connexion par téléphone), rôle, permissions en plus."
     createStaffUser(input: CreateStaffUserInput!): User!
         @guard(with: ["sanctum"])
         @field(resolver: "App\\GraphQL\\Staff\\StaffUserResolver@create")
@@ -1913,12 +1918,16 @@ extend type Mutation {
     updateStaffUser(id: ID!, role: String!, permissions: [String!]!): User!
         @guard(with: ["sanctum"])
         @field(resolver: "App\\GraphQL\\Staff\\StaffUserResolver@update")
+
+    "Désactive (connexion refusée, sessions coupées) ou réactive un compte de l'équipe."
+    setStaffUserActive(id: ID!, active: Boolean!): User!
+        @guard(with: ["sanctum"])
+        @field(resolver: "App\\GraphQL\\Staff\\StaffUserResolver@setActive")
 }
 
 input CreateStaffUserInput {
-    dahira_id: ID!
-    name: String! @rules(apply: ["required", "string", "min:2", "max:120"])
-    email: String! @rules(apply: ["required", "email", "max:150", "unique:users,email"])
+    "Le membre du dahira qui rejoint l'équipe (pas d'équipe sans fiche de membre)."
+    member_id: ID!
     password: String! @rules(apply: ["required", "string", "min:8"])
     role: String!
     permissions: [String!]

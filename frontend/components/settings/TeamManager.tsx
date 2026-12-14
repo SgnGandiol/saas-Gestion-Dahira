@@ -2,11 +2,11 @@
 
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery } from '@apollo/client/react'
-import { KeyRound, Plus, SlidersHorizontal, Users, X } from 'lucide-react'
+import { KeyRound, Plus, Power, SlidersHorizontal, Users, X } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import {
-  CREATE_STAFF_USER, GET_DAHIRA_USERS, PERMISSION_CATALOG, UPDATE_STAFF_USER,
-  type PermissionInfo, type StaffUser,
+  CREATE_STAFF_USER, GET_DAHIRA_USERS, PERMISSION_CATALOG, SET_STAFF_USER_ACTIVE, TEAM_CANDIDATES, UPDATE_STAFF_USER,
+  type PermissionInfo, type StaffUser, type TeamCandidate,
 } from '@/graphql/queries/users'
 import { useAuthStore, useCan } from '@/store/auth.store'
 import { apolloErrorMessage } from '@/lib/utils'
@@ -58,15 +58,18 @@ export function TeamManager({ dahiraId, onChangePassword }: { dahiraId?: string;
         ) : (
           <div className="space-y-2">
             {team.map((u) => (
-              <div key={u.id} className="flex items-center justify-between gap-3 rounded-xl bg-gray-50 px-4 py-3">
+              <div key={u.id} className={`flex items-center justify-between gap-3 rounded-xl px-4 py-3 ${u.deactivated_at ? 'bg-gray-100 opacity-70' : 'bg-gray-50'}`}>
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium text-gray-900">{u.name}</p>
-                  <p className="truncate text-xs text-gray-500">{u.email}</p>
+                  <p className="truncate text-xs text-gray-500">{[u.phone, u.email].filter(Boolean).join(' · ')}</p>
                   {u.direct_permissions.length > 0 && (
                     <p className="mt-0.5 text-[11px] text-emerald-700">+ {u.direct_permissions.length} permission(s) individuelle(s)</p>
                   )}
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
+                  {u.deactivated_at && (
+                    <span className="rounded-full bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-700">Désactivé</span>
+                  )}
                   {u.roles.map((role) => {
                     const cfg = ROLE_LABELS[role] ?? { label: role, color: 'bg-gray-100 text-gray-600' }
                     return <span key={role} className={`rounded-full px-2 py-0.5 text-xs font-medium ${cfg.color}`}>{cfg.label}</span>
@@ -106,9 +109,19 @@ export function TeamManager({ dahiraId, onChangePassword }: { dahiraId?: string;
 function StaffUserModal({ dahiraId, user, isSelf, catalog, onClose }: {
   dahiraId: string; user: StaffUser | null; isSelf: boolean; catalog: PermissionInfo[]; onClose: () => void
 }) {
-  const [name, setName] = useState('')
-  const [email, setEmail] = useState('')
+  const [memberId, setMemberId] = useState('')
+  const [search, setSearch] = useState('')
   const [password, setPassword] = useState('')
+
+  // Pas d'équipe sans fiche de membre : on choisit un membre actif du dahira, sans compte
+  const { data: candData } = useQuery<{ members: { data: TeamCandidate[] } }>(TEAM_CANDIDATES, {
+    variables: { dahira_id: dahiraId }, skip: !!user,
+  })
+  const candidates = useMemo(() => (candData?.members.data ?? [])
+    .filter((m) => m.is_active && !m.user)
+    .sort((a, b) => a.full_name.localeCompare(b.full_name, 'fr', { sensitivity: 'base' })), [candData])
+  const shown = candidates.filter((m) => !search || m.full_name.toLowerCase().includes(search.toLowerCase()) || (m.phone ?? '').includes(search))
+  const chosen = candidates.find((m) => m.id === memberId)
   const [role, setRole] = useState(user?.roles.find((r) => STAFF_ROLES.includes(r)) ?? 'secretaire')
   const [extra, setExtra] = useState<string[]>(user?.direct_permissions ?? [])
   const [error, setError] = useState<string | null>(null)
@@ -116,7 +129,21 @@ function StaffUserModal({ dahiraId, user, isSelf, catalog, onClose }: {
   const refetchQueries = ['GetDahiraUsers']
   const [create, { loading: creating }] = useMutation(CREATE_STAFF_USER, { refetchQueries })
   const [update, { loading: updating }] = useMutation(UPDATE_STAFF_USER, { refetchQueries })
-  const saving = creating || updating
+  const [setActive, { loading: toggling }] = useMutation(SET_STAFF_USER_ACTIVE, { refetchQueries })
+  const saving = creating || updating || toggling
+
+  async function toggleActive() {
+    if (!user) return
+    const deactivate = !user.deactivated_at
+    if (deactivate && !confirm(`Désactiver le compte de ${user.name} ? Sa session est coupée et il ne pourra plus se connecter. Vous pourrez le réactiver.`)) return
+    setError(null)
+    try {
+      await setActive({ variables: { id: user.id, active: !deactivate } })
+      onClose()
+    } catch (err) {
+      setError(apolloErrorMessage(err))
+    }
+  }
 
   const groups = useMemo(() => {
     const map = new Map<string, PermissionInfo[]>()
@@ -134,7 +161,7 @@ function StaffUserModal({ dahiraId, user, isSelf, catalog, onClose }: {
     const permissions = extra.filter((c) => !catalog.find((p) => p.code === c)?.roles.includes(role))
     try {
       if (user) await update({ variables: { id: user.id, role, permissions } })
-      else await create({ variables: { input: { dahira_id: dahiraId, name, email, password, role, permissions } } })
+      else await create({ variables: { input: { member_id: memberId, password, role, permissions } } })
       onClose()
     } catch (err) {
       setError(apolloErrorMessage(err))
@@ -145,7 +172,7 @@ function StaffUserModal({ dahiraId, user, isSelf, catalog, onClose }: {
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-4 sm:items-center" role="dialog" aria-modal="true" aria-labelledby="staff-title">
       <form onSubmit={save} className="flex max-h-[90dvh] w-full flex-col rounded-t-2xl bg-white shadow-xl sm:max-w-lg sm:rounded-2xl">
         <div className="flex items-center justify-between border-b border-gray-100 px-5 py-4">
-          <h2 id="staff-title" className="text-base font-bold text-gray-900">{user ? user.name : 'Nouveau compte du bureau'}</h2>
+          <h2 id="staff-title" className="text-base font-bold text-gray-900">{user ? user.name : 'Ajouter un membre à l\'équipe'}</h2>
           <button type="button" onClick={onClose} aria-label="Fermer" className="flex h-9 w-9 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100">
             <X className="h-5 w-5" />
           </button>
@@ -155,17 +182,33 @@ function StaffUserModal({ dahiraId, user, isSelf, catalog, onClose }: {
           {!user && (
             <>
               <div>
-                <label htmlFor="su-name" className="mb-1 block text-sm font-medium text-gray-700">Nom complet</label>
-                <input id="su-name" required minLength={2} value={name} onChange={(e) => setName(e.target.value)} className={inputCls} autoComplete="off" />
-              </div>
-              <div>
-                <label htmlFor="su-email" className="mb-1 block text-sm font-medium text-gray-700">Email de connexion</label>
-                <input id="su-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} className={inputCls} autoComplete="off" />
+                <label htmlFor="su-search" className="mb-1 block text-sm font-medium text-gray-700">Membre du dahira</label>
+                <input id="su-search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Rechercher par nom ou téléphone"
+                  className={inputCls} autoComplete="off" />
+                <div className="mt-2 max-h-48 space-y-1 overflow-y-auto rounded-xl border border-gray-100 p-1" role="listbox" aria-label="Membres">
+                  {shown.length === 0 && <p className="px-3 py-2 text-xs text-gray-500">Aucun membre disponible.</p>}
+                  {shown.map((m) => (
+                    <button key={m.id} type="button" role="option" aria-selected={memberId === m.id} onClick={() => setMemberId(m.id)}
+                      className={`flex min-h-11 w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm ${memberId === m.id ? 'bg-emerald-600 text-white' : 'text-gray-800 hover:bg-gray-50'}`}>
+                      <span className="truncate">{m.full_name}</span>
+                      <span className={`shrink-0 text-xs ${memberId === m.id ? 'text-emerald-50' : m.phone ? 'text-gray-500' : 'text-amber-700'}`}>
+                        {m.phone ?? 'sans téléphone'}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+                <p className="mt-1 text-xs text-gray-500">
+                  {chosen
+                    ? chosen.phone
+                      ? `Identifiant de connexion : ${chosen.phone}`
+                      : 'Ce membre n\'a pas de téléphone : ajoutez-le dans sa fiche, c\'est son identifiant de connexion.'
+                    : 'Seuls les membres actifs sans compte apparaissent. On ne peut pas être dans l\'équipe sans être membre du dahira.'}
+                </p>
               </div>
               <div>
                 <label htmlFor="su-pwd" className="mb-1 block text-sm font-medium text-gray-700">Mot de passe provisoire</label>
                 <input id="su-pwd" type="text" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} className={inputCls} autoComplete="new-password" />
-                <p className="mt-1 text-xs text-gray-500">8 caractères minimum. Transmettez-le à la personne ; elle pourra le changer.</p>
+                <p className="mt-1 text-xs text-gray-500">8 caractères minimum. Transmettez-le au membre avec son identifiant.</p>
               </div>
             </>
           )}
@@ -205,13 +248,30 @@ function StaffUserModal({ dahiraId, user, isSelf, catalog, onClose }: {
             </div>
           </fieldset>
 
+          {user && !isSelf && (
+            <div className="rounded-xl border border-gray-200 px-3 py-3">
+              <p className="text-sm font-medium text-gray-800">
+                {user.deactivated_at ? 'Compte désactivé' : 'Accès au tableau de bord'}
+              </p>
+              <p className="mt-0.5 text-xs text-gray-500">
+                {user.deactivated_at
+                  ? `Désactivé le ${new Date(user.deactivated_at).toLocaleDateString('fr-SN', { day: 'numeric', month: 'long', year: 'numeric' })}. Réactivez-le pour lui rendre l'accès avec son mot de passe.`
+                  : 'Désactiver coupe sa session et bloque la connexion. Son historique est conservé.'}
+              </p>
+              <button type="button" onClick={toggleActive} disabled={saving}
+                className={`mt-2 flex h-10 items-center gap-2 rounded-xl px-3 text-sm font-semibold disabled:opacity-50 ${user.deactivated_at ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100' : 'bg-red-50 text-red-700 hover:bg-red-100'}`}>
+                <Power className="h-4 w-4" /> {user.deactivated_at ? 'Réactiver le compte' : 'Désactiver le compte'}
+              </button>
+            </div>
+          )}
+
           {error && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
         </div>
 
         <div className="flex gap-3 border-t border-gray-100 px-5 py-4">
           <button type="button" onClick={onClose} className="h-11 flex-1 rounded-xl border border-gray-200 text-sm font-semibold text-gray-700 hover:bg-gray-50">Annuler</button>
-          <button type="submit" disabled={saving} className="h-11 flex-1 rounded-xl bg-emerald-600 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50">
-            {saving ? 'Enregistrement…' : user ? 'Enregistrer' : 'Créer le compte'}
+          <button type="submit" disabled={saving || (!user && (!chosen || !chosen.phone))} className="h-11 flex-1 rounded-xl bg-emerald-600 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50">
+            {saving ? 'Enregistrement…' : user ? 'Enregistrer' : 'Ajouter à l\'équipe'}
           </button>
         </div>
       </form>

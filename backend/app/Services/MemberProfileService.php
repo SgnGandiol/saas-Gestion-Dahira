@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Member;
 use App\Models\MemberProfileChange;
 use App\Models\Scopes\TenantScope;
+use App\Support\Phone;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -98,28 +99,24 @@ class MemberProfileService
     /** Sénégal (9 chiffres, 7x / 3x) ou international (+indicatif) ; unique dans le dahira. */
     private function checkPhone(Member $member, string $phone): string
     {
-        $digits = preg_replace('/\D/', '', $phone) ?? '';
-        if (str_starts_with($digits, '00')) {
-            $digits = substr($digits, 2);
-        }
-        $local = strlen($digits) === 9;
-        if (! ($local && preg_match('/^[37]/', $digits)) && ! (strlen($digits) >= 11 && strlen($digits) <= 15)) {
+        $normalized = Phone::normalize($phone);
+        if ($normalized === null) {
             throw ValidationException::withMessages(['phone' => 'Numéro invalide (ex. 77 123 45 67 ou +221 77 123 45 67).']);
         }
 
         // Même numéro (comparé sur les 9 derniers chiffres) chez un autre membre du dahira
-        $tail = substr($digits, -9);
+        $tail = Phone::tail($normalized);
         $taken = Member::withoutGlobalScope(TenantScope::class)
             ->where('dahira_id', $member->dahira_id)
             ->where('id', '!=', $member->id)
             ->whereNotNull('phone')
             ->pluck('phone')
-            ->contains(fn ($p) => substr(preg_replace('/\D/', '', (string) $p) ?? '', -9) === $tail);
+            ->contains(fn ($p) => Phone::tail($p) === $tail);
         if ($taken) {
             throw ValidationException::withMessages(['phone' => 'Ce numéro est déjà celui d\'un autre membre. Contactez le bureau.']);
         }
 
-        return $local ? '+221'.$digits : '+'.$digits;
+        return $normalized;
     }
 
     private function log(Member $member, string $field, $before, $after): void

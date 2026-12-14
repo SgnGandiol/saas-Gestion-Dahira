@@ -176,3 +176,19 @@ export function openWhatsApp(phone: string | null | undefined, text: string): vo
   const number = toWhatsAppNumber(phone)
   window.open(`${number ? `https://wa.me/${number}` : 'https://wa.me/'}?text=${encodeURIComponent(text)}`, '_blank')
 }
+
+// ── Modifications du profil par le membre ──────────────────────
+
+export interface MemberProfileChangeEntry {
+  id: string
+  field: string
+  before: string | null
+  after: string | null
+  created_at: string
+}
+
+export const MEMBER_PROFILE_CHANGES = gql`
+  query MemberProfileChanges($member_id: ID!) {
+    memberProfileChanges(member_id: $member_id) { id field before after created_at }
+  }
+`

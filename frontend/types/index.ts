@@ -41,6 +41,8 @@ export interface Member {
   is_active: boolean
   /** Autorisé à encaisser depuis son espace membre */
   is_collector?: boolean
+  /** Dernière photo envoyée par le membre depuis son espace */
+  photo_updated_at?: string | null
   account_status: MemberAccountStatus
   availability_status: MemberAvailabilityStatus
   absence_frequency: number

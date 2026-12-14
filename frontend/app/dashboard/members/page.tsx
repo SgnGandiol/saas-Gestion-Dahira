@@ -37,6 +37,11 @@ const AVATAR_COLORS = [
 ]
 
 type FilterStatus = 'all' | 'active' | 'inactive'
+type FilterProfile = 'all' | 'incomplete' | 'no_photo' | 'recent_photo'
+
+/** Champs utiles à la carte de membre (mêmes que MemberProfileService::COMPLETION). */
+const profileIncomplete = (m: Member) => !m.photo_url || !m.phone || !m.profession || !m.email
+const RECENT_PHOTO_DAYS = 30
 
 export default function MembersPage() {
   const { user } = useAuthStore()
@@ -44,6 +49,8 @@ export default function MembersPage() {
   const activeDahira = useActiveDahira()
   const [search, setSearch]               = useState('')
   const [filterStatus, setFilterStatus]   = useState<FilterStatus>('all')
+  const [filterProfile, setFilterProfile] = useState<FilterProfile>('all')
+  const [recentSince] = useState(() => Date.now() - RECENT_PHOTO_DAYS * 864e5)
   const [isModalOpen, setIsModalOpen]     = useState(false)
   const [selectedMember, setSelectedMember] = useState<Member | undefined>(undefined)
   const [detailMember, setDetailMember]   = useState<Member | null>(null)
@@ -107,8 +114,13 @@ export default function MembersPage() {
     const matchStatus =
       filterStatus === 'all'    ? true :
       filterStatus === 'active' ? m.is_active : !m.is_active
-    return matchSearch && matchStatus
-  }).sort((a, b) => a.full_name.localeCompare(b.full_name, 'fr', { sensitivity: 'base' })), [members, search, filterStatus])
+    const matchProfile =
+      filterProfile === 'all'        ? true :
+      filterProfile === 'incomplete' ? profileIncomplete(m) :
+      filterProfile === 'no_photo'   ? !m.photo_url :
+      !!m.photo_updated_at && new Date(m.photo_updated_at).getTime() >= recentSince
+    return matchSearch && matchStatus && matchProfile
+  }).sort((a, b) => a.full_name.localeCompare(b.full_name, 'fr', { sensitivity: 'base' })), [members, search, filterStatus, filterProfile, recentSince])
 
   const handleOpenModal = (member?: Member) => {
     setSelectedMember(member)
@@ -228,6 +240,14 @@ export default function MembersPage() {
             </button>
           ))}
         </div>
+        <select value={filterProfile} onChange={e => setFilterProfile(e.target.value as FilterProfile)}
+          aria-label="Filtrer par profil"
+          className="h-9 shrink-0 rounded-xl border border-gray-200 bg-white px-3 text-xs font-semibold text-gray-700">
+          <option value="all">Tous les profils</option>
+          <option value="incomplete">Profil incomplet ({members.filter(profileIncomplete).length})</option>
+          <option value="no_photo">Sans photo ({members.filter(m => !m.photo_url).length})</option>
+          <option value="recent_photo">Photo envoyée récemment (30 j)</option>
+        </select>
       </div>
 
       {/* ── Content ── */}
@@ -241,15 +261,15 @@ export default function MembersPage() {
             <Users className="h-8 w-8 text-gray-400" />
           </div>
           <p className="text-sm font-semibold text-gray-700">
-            {search || filterStatus !== 'all' ? 'Aucun membre trouvé' : 'Aucun membre enregistré'}
+            {search || filterStatus !== 'all' || filterProfile !== 'all' ? 'Aucun membre trouvé' : 'Aucun membre enregistré'}
           </p>
           <p className="text-xs text-gray-400 mt-1">
             {search
               ? `Aucun résultat pour « ${search} »`
-              : filterStatus !== 'all' ? 'Essayez un autre filtre'
+              : filterStatus !== 'all' || filterProfile !== 'all' ? 'Essayez un autre filtre'
               : 'Commencez par ajouter votre premier membre'}
           </p>
-          {!search && filterStatus === 'all' && (
+          {!search && filterStatus === 'all' && filterProfile === 'all' && (
             <button onClick={() => handleOpenModal()}
               className="mt-4 flex items-center gap-2 h-9 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium transition-colors">
               <Plus className="h-4 w-4" /> Ajouter un membre
@@ -289,6 +309,11 @@ export default function MembersPage() {
                       <span className="rounded-full px-2 py-0.5 text-[10px] font-bold text-white shrink-0"
                         style={{ backgroundColor: m.category.color }}>
                         {m.category.label}
+                      </span>
+                    )}
+                    {!m.photo_url && (
+                      <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-700 shrink-0">
+                        Sans photo
                       </span>
                     )}
                     {m.is_collector && (

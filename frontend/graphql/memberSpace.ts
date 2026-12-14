@@ -19,8 +19,13 @@ export interface MemberSelf {
   last_name: string
   full_name: string
   phone: string | null
+  email: string | null
+  profession: string | null
   gender: 'male' | 'female'
   photo_url: string | null
+  /** 0–100 : photo 40, téléphone / profession / email 20 chacun */
+  profile_completion: number
+  profile_missing: ProfileField[]
   is_collector: boolean
   joined_at: string | null
   category: { label: string; weekly_amount: number; color: string } | null
@@ -122,8 +127,12 @@ export const MEMBER_SPACE = gql`
       last_name
       full_name
       phone
+      email
+      profession
       gender
       photo_url
+      profile_completion
+      profile_missing
       is_collector
       joined_at
       category { label weekly_amount color }
@@ -179,3 +188,55 @@ export const REVOKE_MY_DEVICE = gql`
     revokeMyDevice(id: $id) { id label last_used_at created_at current }
   }
 `
+
+// ── Mon profil ─────────────────────────────────────────────────
+
+export type ProfileField = 'photo_url' | 'phone' | 'profession' | 'email'
+
+export const PROFILE_FIELD_LABELS: Record<ProfileField, string> = {
+  photo_url: 'photo', phone: 'téléphone', profession: 'profession', email: 'email',
+}
+
+const MY_PROFILE_FIELDS = `
+  id first_name last_name full_name phone email profession gender photo_url profile_completion profile_missing
+`
+
+export const MY_PROFILE = gql`
+  query MyProfile {
+    memberMe { ${MY_PROFILE_FIELDS} dahira { id name } }
+  }
+`
+
+export const UPDATE_MY_PROFILE = gql`
+  mutation UpdateMyProfile($input: MyProfileInput!) {
+    updateMyProfile(input: $input) { ${MY_PROFILE_FIELDS} }
+  }
+`
+
+export interface MyProfileInput {
+  first_name?: string
+  last_name?: string
+  phone?: string | null
+  email?: string | null
+  gender?: 'male' | 'female'
+  profession?: string | null
+}
+
+/** Envoie la photo recadrée du membre connecté (cookie d'appareil + profil actif). */
+export async function uploadMyPhoto(blob: Blob, profileId: string): Promise<string> {
+  const form = new FormData()
+  form.append('file', blob, 'photo.jpg')
+  const res = await fetch('/api/member/me/photo', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { Accept: 'application/json', 'X-Member-Profile': profileId },
+    body: form,
+  })
+  const body = await res.json().catch(() => ({}))
+  if (!res.ok) {
+    if (res.status === 401) throw new Error('Session expirée : reconnectez-vous.')
+    const first = body?.errors ? Object.values(body.errors as Record<string, string[]>)[0]?.[0] : null
+    throw new Error(first ?? body?.message ?? 'Envoi de la photo impossible.')
+  }
+  return body.url as string
+}

@@ -20,6 +20,7 @@ export const GET_MEMBERS = gql`
         absence_frequency
         priority_score
         photo_url
+        photo_updated_at
         house {
           id
           label

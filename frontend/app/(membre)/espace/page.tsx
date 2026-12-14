@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useQuery } from '@apollo/client/react'
-import { Bus, CalendarDays, CheckCircle2, Home, Users, Wallet } from 'lucide-react'
+import { Bus, CalendarDays, CheckCircle2, ChevronRight, Home, Pencil, Users, Wallet } from 'lucide-react'
 import { MemberAvatar } from '@/components/membre/MemberAvatar'
 import { MemberAgenda } from '@/components/membre/MemberAgenda'
 import { MemberZiar } from '@/components/membre/MemberZiar'
@@ -95,7 +95,12 @@ export default function MemberSpacePage() {
     <div className="space-y-5">
       {/* En-tête */}
       <header className="flex items-center gap-4 pt-2">
-        <MemberAvatar firstName={me.first_name} lastName={me.last_name} photoUrl={me.photo_url} size="lg" />
+        <button onClick={() => router.push('/profil')} aria-label="Mon profil" className="relative shrink-0 rounded-2xl">
+          <MemberAvatar firstName={me.first_name} lastName={me.last_name} photoUrl={me.photo_url} size="lg" />
+          <span className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-emerald-600 text-white">
+            <Pencil className="h-3 w-3" />
+          </span>
+        </button>
         <div className="min-w-0 flex-1">
           <p className="text-xs font-medium text-gray-500">{me.dahira.name}</p>
           <h1 className="truncate text-xl font-bold text-gray-900">{me.full_name}</h1>
@@ -112,6 +117,23 @@ export default function MemberSpacePage() {
           Changer
         </button>
       </header>
+
+      {me.profile_completion < 100 && (
+        <button onClick={() => router.push('/profil')}
+          className="flex w-full items-center gap-3 rounded-3xl border border-amber-100 bg-amber-50 p-4 text-left">
+          <span className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white text-sm font-bold text-amber-700"
+            style={{ background: `conic-gradient(#d97706 ${me.profile_completion * 3.6}deg, #fde68a 0deg)` }}>
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white">{me.profile_completion}%</span>
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-bold text-amber-900">Complétez votre profil</span>
+            <span className="block text-xs text-amber-800">
+              {me.profile_missing.includes('photo_url') ? 'Ajoutez votre photo' : 'Quelques informations manquent'} pour votre carte de membre.
+            </span>
+          </span>
+          <ChevronRight className="h-5 w-5 shrink-0 text-amber-700" />
+        </button>
+      )}
 
 
       {/* Tours */}

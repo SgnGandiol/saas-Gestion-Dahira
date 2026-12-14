@@ -30,6 +30,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   minimumScale: 1,
   themeColor: '#059669',
+  // Thème clair uniquement : contrôles natifs (date, select, barre de défilement) en clair
+  colorScheme: 'light',
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

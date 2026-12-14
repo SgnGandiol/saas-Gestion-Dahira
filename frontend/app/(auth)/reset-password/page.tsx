@@ -105,7 +105,7 @@ function ResetPasswordForm() {
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="8 caractères minimum"
                 disabled={loading || !token}
-                className="h-10 w-full rounded-xl border border-gray-200 px-3 pr-10 text-sm text-gray-900 placeholder:text-gray-400 focus:border-emerald-500 focus:outline-none transition-colors disabled:bg-gray-50"
+                className="h-10 w-full rounded-xl border border-gray-200 px-3 pr-10 text-sm text-gray-900 placeholder:text-gray-500 focus:border-emerald-500 focus:outline-none transition-colors disabled:bg-gray-50"
               />
               <button
                 type="button"
@@ -143,7 +143,7 @@ function ResetPasswordForm() {
               onChange={(e) => setConfirm(e.target.value)}
               placeholder="Répétez le mot de passe"
               disabled={loading || !token}
-              className={`h-10 w-full rounded-xl border px-3 text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none transition-colors disabled:bg-gray-50 ${
+              className={`h-10 w-full rounded-xl border px-3 text-sm text-gray-900 placeholder:text-gray-500 focus:outline-none transition-colors disabled:bg-gray-50 ${
                 confirm && confirm !== password
                   ? 'border-red-300 focus:border-red-400'
                   : 'border-gray-200 focus:border-emerald-500'

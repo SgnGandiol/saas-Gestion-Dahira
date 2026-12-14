@@ -88,7 +88,7 @@ export default function ForgotPasswordPage() {
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="admin@dahira.sn"
                 disabled={loading}
-                className="h-10 w-full rounded-xl border border-gray-200 px-3 text-sm text-gray-900 placeholder:text-gray-400 focus:border-emerald-500 focus:outline-none transition-colors disabled:bg-gray-50"
+                className="h-10 w-full rounded-xl border border-gray-200 px-3 text-sm text-gray-900 placeholder:text-gray-500 focus:border-emerald-500 focus:outline-none transition-colors disabled:bg-gray-50"
               />
             </div>
 

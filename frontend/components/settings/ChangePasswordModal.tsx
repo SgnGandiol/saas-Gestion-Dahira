@@ -80,7 +80,7 @@ export function ChangePasswordModal({ userId, userName, onClose }: Props) {
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="8 caractères minimum"
                     disabled={loading}
-                    className="h-10 w-full rounded-xl border border-gray-200 px-3 pr-10 text-sm text-gray-900 placeholder:text-gray-400 focus:border-emerald-500 focus:outline-none disabled:bg-gray-50"
+                    className="h-10 w-full rounded-xl border border-gray-200 px-3 pr-10 text-sm text-gray-900 placeholder:text-gray-500 focus:border-emerald-500 focus:outline-none disabled:bg-gray-50"
                   />
                   <button type="button" onClick={() => setShowPwd((v) => !v)} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
                     {showPwd ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -98,7 +98,7 @@ export function ChangePasswordModal({ userId, userName, onClose }: Props) {
                   onChange={(e) => setConfirm(e.target.value)}
                   placeholder="Répétez le mot de passe"
                   disabled={loading}
-                  className={`h-10 w-full rounded-xl border px-3 text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none disabled:bg-gray-50 ${
+                  className={`h-10 w-full rounded-xl border px-3 text-sm text-gray-900 placeholder:text-gray-500 focus:outline-none disabled:bg-gray-50 ${
                     confirm && confirm !== password ? 'border-red-300' : 'border-gray-200 focus:border-emerald-500'
                   }`}
                 />

@@ -12,15 +12,58 @@
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+/*
+ * L'application n'a qu'un thème clair. Sans cela, un téléphone en mode sombre
+ * passait le texte par défaut en #ededed : saisie presque invisible dans les
+ * champs blancs, listes déroulantes et sélecteurs de date natifs en sombre.
+ */
+:root {
+  color-scheme: light;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+}
+
+@layer base {
+  /* Champs : texte foncé par défaut (les classes text-* restent prioritaires) */
+  input,
+  select,
+  textarea {
+    color: var(--color-gray-900);
+    caret-color: var(--color-emerald-600);
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--color-gray-500); /* 4,8:1 sur blanc (gray-400 : 2,5:1) */
+    opacity: 1; /* Firefox atténue le placeholder */
+  }
+
+  /* Champ désactivé : lisible (iOS l'éclaircit fortement) */
+  input:disabled,
+  select:disabled,
+  textarea:disabled {
+    color: var(--color-gray-500);
+    -webkit-text-fill-color: var(--color-gray-500);
+    opacity: 1;
+  }
+
+  /* Options des listes déroulantes natives (Android / Windows) */
+  option {
+    color: var(--color-gray-900);
+    background-color: #ffffff;
+  }
+
+  /* Remplissage automatique (Chrome / Safari) : garder le fond et un texte foncé */
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover,
+  input:-webkit-autofill:focus,
+  textarea:-webkit-autofill,
+  select:-webkit-autofill {
+    -webkit-text-fill-color: var(--color-gray-900);
+    caret-color: var(--color-emerald-600);
+    transition: background-color 600000s 0s, color 600000s 0s;
+  }
 }

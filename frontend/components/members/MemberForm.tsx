@@ -107,7 +107,7 @@ export function MemberForm({
           </label>
           <input type="text" placeholder="Baye"
             {...register('first_name')} disabled={isLoading}
-            className="h-10 w-full rounded-xl border border-gray-200 px-3 text-sm text-gray-900 placeholder:text-gray-400 focus:border-emerald-500 focus:outline-none transition-colors disabled:bg-gray-50" />
+            className="h-10 w-full rounded-xl border border-gray-200 px-3 text-sm text-gray-900 placeholder:text-gray-500 focus:border-emerald-500 focus:outline-none transition-colors disabled:bg-gray-50" />
           {errors.first_name && <p className="mt-1 text-[11px] text-red-500">{errors.first_name.message}</p>}
         </div>
         <div>
@@ -116,7 +116,7 @@ export function MemberForm({
           </label>
           <input type="text" placeholder="Guene"
             {...register('last_name')} disabled={isLoading}
-            className="h-10 w-full rounded-xl border border-gray-200 px-3 text-sm text-gray-900 placeholder:text-gray-400 focus:border-emerald-500 focus:outline-none transition-colors disabled:bg-gray-50" />
+            className="h-10 w-full rounded-xl border border-gray-200 px-3 text-sm text-gray-900 placeholder:text-gray-500 focus:border-emerald-500 focus:outline-none transition-colors disabled:bg-gray-50" />
           {errors.last_name && <p className="mt-1 text-[11px] text-red-500">{errors.last_name.message}</p>}
         </div>
       </div>
@@ -151,14 +151,14 @@ export function MemberForm({
           <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5">Téléphone</label>
           <input type="tel" placeholder="+221 77 000 00 00"
             {...register('phone')} disabled={isLoading}
-            className="h-10 w-full rounded-xl border border-gray-200 px-3 text-sm text-gray-900 placeholder:text-gray-400 focus:border-emerald-500 focus:outline-none transition-colors disabled:bg-gray-50" />
+            className="h-10 w-full rounded-xl border border-gray-200 px-3 text-sm text-gray-900 placeholder:text-gray-500 focus:border-emerald-500 focus:outline-none transition-colors disabled:bg-gray-50" />
           {errors.phone && <p className="mt-1 text-[11px] text-red-500">{errors.phone.message}</p>}
         </div>
         <div>
           <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5">Email</label>
           <input type="email" placeholder="nom@exemple.sn"
             {...register('email')} disabled={isLoading}
-            className="h-10 w-full rounded-xl border border-gray-200 px-3 text-sm text-gray-900 placeholder:text-gray-400 focus:border-emerald-500 focus:outline-none transition-colors disabled:bg-gray-50" />
+            className="h-10 w-full rounded-xl border border-gray-200 px-3 text-sm text-gray-900 placeholder:text-gray-500 focus:border-emerald-500 focus:outline-none transition-colors disabled:bg-gray-50" />
           {errors.email && <p className="mt-1 text-[11px] text-red-500">{errors.email.message}</p>}
         </div>
       </div>
@@ -204,7 +204,7 @@ export function MemberForm({
         <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5">Profession</label>
         <input type="text" placeholder="Ingénieur, Commerçant, Enseignant..."
           {...register('profession')} disabled={isLoading}
-          className="h-10 w-full rounded-xl border border-gray-200 px-3 text-sm text-gray-900 placeholder:text-gray-400 focus:border-emerald-500 focus:outline-none transition-colors disabled:bg-gray-50" />
+          className="h-10 w-full rounded-xl border border-gray-200 px-3 text-sm text-gray-900 placeholder:text-gray-500 focus:border-emerald-500 focus:outline-none transition-colors disabled:bg-gray-50" />
       </div>
 
       <button type="submit" disabled={isLoading}

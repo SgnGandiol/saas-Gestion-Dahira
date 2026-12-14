@@ -304,13 +304,13 @@ export function MemberModal({ isOpen, onClose, onSuccess, dahiraId, member }: Me
                     <label className="block text-[11px] font-semibold text-emerald-800 uppercase tracking-wide mb-1">Libellé</label>
                     <input type="text" placeholder="ex: Maison Diaw" value={houseLabel}
                       onChange={e => setHouseLabel(e.target.value)} disabled={houseLoading}
-                      className="h-9 w-full rounded-xl border border-emerald-200 bg-white px-3 text-sm placeholder:text-gray-400 focus:border-emerald-500 focus:outline-none disabled:opacity-60" />
+                      className="h-9 w-full rounded-xl border border-emerald-200 bg-white px-3 text-sm placeholder:text-gray-500 focus:border-emerald-500 focus:outline-none disabled:opacity-60" />
                   </div>
                   <div>
                     <label className="block text-[11px] font-semibold text-emerald-800 uppercase tracking-wide mb-1">Capacité</label>
                     <input type="number" placeholder="40" min={1} value={houseCapacity}
                       onChange={e => setHouseCapacity(e.target.value)} disabled={houseLoading}
-                      className="h-9 w-full rounded-xl border border-emerald-200 bg-white px-3 text-sm placeholder:text-gray-400 focus:border-emerald-500 focus:outline-none disabled:opacity-60" />
+                      className="h-9 w-full rounded-xl border border-emerald-200 bg-white px-3 text-sm placeholder:text-gray-500 focus:border-emerald-500 focus:outline-none disabled:opacity-60" />
                   </div>
                 </div>
                 <div>
@@ -319,13 +319,13 @@ export function MemberModal({ isOpen, onClose, onSuccess, dahiraId, member }: Me
                   </label>
                   <input type="text" placeholder="Rue 10, Dakar" value={houseAddress}
                     onChange={e => setHouseAddress(e.target.value)} disabled={houseLoading}
-                    className="h-9 w-full rounded-xl border border-emerald-200 bg-white px-3 text-sm placeholder:text-gray-400 focus:border-emerald-500 focus:outline-none disabled:opacity-60" />
+                    className="h-9 w-full rounded-xl border border-emerald-200 bg-white px-3 text-sm placeholder:text-gray-500 focus:border-emerald-500 focus:outline-none disabled:opacity-60" />
                 </div>
                 <div>
                   <label className="block text-[11px] font-semibold text-emerald-800 uppercase tracking-wide mb-1">Quartier</label>
                   <input type="text" placeholder="Médina, Plateau..." value={houseNeighborhood}
                     onChange={e => setHouseNeighborhood(e.target.value)} disabled={houseLoading}
-                    className="h-9 w-full rounded-xl border border-emerald-200 bg-white px-3 text-sm placeholder:text-gray-400 focus:border-emerald-500 focus:outline-none disabled:opacity-60" />
+                    className="h-9 w-full rounded-xl border border-emerald-200 bg-white px-3 text-sm placeholder:text-gray-500 focus:border-emerald-500 focus:outline-none disabled:opacity-60" />
                 </div>
                 <div className="flex gap-2.5 pt-1">
                   <button type="button" onClick={() => { setShowHouseForm(false); resetHouseForm() }}

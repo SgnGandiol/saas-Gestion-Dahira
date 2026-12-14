@@ -1412,7 +1412,7 @@ export default function RotationsPage() {
                   {/* Notes */}
                   <input type="text" value={manualNotes} onChange={e => setManualNotes(e.target.value)}
                     placeholder="Notes optionnelles..."
-                    className="h-9 w-full rounded-xl border border-gray-200 px-3 text-sm text-gray-700 placeholder:text-gray-400 focus:border-emerald-500 focus:outline-none transition-colors" />
+                    className="h-9 w-full rounded-xl border border-gray-200 px-3 text-sm text-gray-700 placeholder:text-gray-500 focus:border-emerald-500 focus:outline-none transition-colors" />
 
                   {/* Actions */}
                   <div className="flex gap-2.5">

@@ -4,7 +4,6 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useQuery } from '@apollo/client/react'
 import { Bus, CalendarDays, CheckCircle2, Home, Users, Wallet } from 'lucide-react'
-import { InstallPrompt } from '@/components/membre/InstallPrompt'
 import { MemberAvatar } from '@/components/membre/MemberAvatar'
 import { MemberAgenda } from '@/components/membre/MemberAgenda'
 import { MemberZiar } from '@/components/membre/MemberZiar'
@@ -114,7 +113,6 @@ export default function MemberSpacePage() {
         </button>
       </header>
 
-      <InstallPrompt />
 
       {/* Tours */}
       <section className="rounded-3xl border border-gray-100 bg-white p-4 shadow-sm">

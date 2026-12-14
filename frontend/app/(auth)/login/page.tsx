@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 import { useRouter } from 'next/navigation'
 import { ApolloProvider, useMutation, useApolloClient } from '@apollo/client/react'
 import { useForm } from 'react-hook-form'
@@ -41,6 +41,8 @@ interface LoginResponse {
   }
 }
 
+const noop = () => () => {}
+
 export default function LoginPage() {
   const router = useRouter()
   const client = useApolloClient()
@@ -49,7 +51,11 @@ export default function LoginPage() {
   const searchParams = typeof window !== 'undefined'
     ? new URLSearchParams(window.location.search)
     : null
-  const redirectTo = searchParams?.get('redirect') ?? '/dashboard'
+  // Chemin interne uniquement (pas de redirection vers un autre site)
+  const wanted = searchParams?.get('redirect') ?? ''
+  const redirectTo = wanted.startsWith('/') && !wanted.startsWith('//') ? wanted : '/dashboard'
+  // Arrivée après une session expirée (lib/apollo.ts)
+  const expired = useSyncExternalStore(noop, () => window.location.search.includes('expired=1'), () => false)
 
   const { register, handleSubmit, formState: { errors } } = useForm<FormData>({
     resolver: zodResolver(schema),
@@ -70,7 +76,7 @@ export default function LoginPage() {
         }, 100)
       },
       onError: (err) => {
-        const message = err.graphQLErrors?.[0]?.message ?? err?.message ?? 'Erreur de connexion'
+        const message = err?.message || 'Erreur de connexion'
         setServerError(message)
       },
     }
@@ -97,6 +103,12 @@ export default function LoginPage() {
             Accédez à votre espace Dahira
           </p>
         </div>
+
+        {expired && (
+          <p className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+            Votre session a expiré. Reconnectez-vous pour continuer.
+          </p>
+        )}
 
         {/* Onglets */}
         <div className="mb-4 grid grid-cols-2 gap-1 rounded-2xl bg-gray-200/60 p-1" role="tablist" aria-label="Type de connexion">

@@ -3,6 +3,7 @@ import { Inter } from 'next/font/google'
 import './globals.css'
 import { ApolloProvider } from '@/components/layout/ApolloProvider'
 import { PwaRegister } from '@/components/layout/PwaRegister'
+import { InstallFab } from '@/components/layout/InstallFab'
 
 const inter = Inter({ subsets: ['latin'] })
 
@@ -37,6 +38,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className={`${inter.className} h-full bg-gray-50 antialiased`}>
         <ApolloProvider>{children}</ApolloProvider>
         <PwaRegister />
+        <InstallFab />
       </body>
     </html>
   )

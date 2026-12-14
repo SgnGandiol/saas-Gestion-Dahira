@@ -11,7 +11,7 @@ export default function MemberLayout({ children }: { children: React.ReactNode }
   return (
     <ApolloProvider client={memberApolloClient}>
       <div className="min-h-full bg-gray-50">
-        <div className="mx-auto w-full max-w-md px-4 pb-10 pt-[max(1.25rem,env(safe-area-inset-top))]">
+        <div className="mx-auto w-full max-w-md px-4 pb-24 pt-[max(1.25rem,env(safe-area-inset-top))]">
           {children}
         </div>
       </div>

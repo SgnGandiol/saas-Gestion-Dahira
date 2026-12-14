@@ -1,6 +1,8 @@
 import { ApolloClient, InMemoryCache, createHttpLink, from } from '@apollo/client/core'
 import { setContext } from '@apollo/client/link/context'
 import { onError } from '@apollo/client/link/error'
+import { CombinedGraphQLErrors } from '@apollo/client/errors'
+import { useAuthStore } from '@/store/auth.store'
 
 const httpLink = createHttpLink({
   uri: process.env.NEXT_PUBLIC_GRAPHQL_URL ?? 'http://localhost:8080/graphql',
@@ -22,21 +24,21 @@ const authLink = setContext((_, { headers }) => {
   }
 })
 
-// Gestion globale des erreurs GraphQL
-const errorLink = onError(({ graphQLErrors, networkError }) => {
-  if (graphQLErrors) {
-    graphQLErrors.forEach(({ message, locations, path }) => {
-      console.error(`[GraphQL error] Message: ${message}, Path: ${path}`)
-      // Redirige vers login si non authentifié
-      if (message === 'Unauthenticated.' && typeof window !== 'undefined') {
-        localStorage.removeItem('sgd_token')
-        window.location.href = '/login'
-      }
-    })
+// Session expirée ou révoquée : on vide la session et on renvoie vers /login (une seule fois)
+let redirecting = false
+const errorLink = onError(({ error, operation }) => {
+  if (CombinedGraphQLErrors.is(error)) {
+    error.errors.forEach(({ message, path }) => console.error(`[GraphQL error] ${operation.operationName}: ${message}, Path: ${path}`))
+    const unauthenticated = error.errors.some((e) => e.message === 'Unauthenticated.')
+    if (unauthenticated && typeof window !== 'undefined' && !redirecting && !window.location.pathname.startsWith('/login')) {
+      redirecting = true
+      useAuthStore.getState().clearAuth()
+      const back = encodeURIComponent(window.location.pathname + window.location.search)
+      window.location.replace(`/login?expired=1&redirect=${back}`)
+    }
+    return
   }
-  if (networkError) {
-    console.error(`[Network error]: ${networkError}`)
-  }
+  console.error(`[Network error]: ${error}`)
 })
 
 export const apolloClient = new ApolloClient({

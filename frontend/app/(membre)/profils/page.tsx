@@ -23,7 +23,10 @@ export default function ProfilesPage() {
 function Profiles() {
   const router = useRouter()
   // Code reçu par QR code (« Connecter un autre appareil ») : /profils?code=123456
-  const urlCode = useSearchParams().get('code') ?? undefined
+  const params = useSearchParams()
+  const urlCode = params.get('code') ?? undefined
+  // Arrivée après une déconnexion (lib/memberApollo.ts)
+  const expired = params.get('expired') === '1'
   const [adding, setAdding] = useState(false)
   const [editing, setEditing] = useState(false)
   const [confirmId, setConfirmId] = useState<string | null>(null)
@@ -57,6 +60,13 @@ function Profiles() {
         </h1>
         {profiles[0]?.dahira_name && <p className="mt-1 text-sm text-gray-500">{profiles[0].dahira_name}</p>}
       </div>
+
+      {expired && (
+        <p className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+          Vous avez été déconnecté de cet appareil (appareil retiré, ou inutilisé depuis 90 jours).
+          Choisissez un profil ou saisissez votre code pour revenir.
+        </p>
+      )}
 
       {loading && profiles.length === 0 && (
         <div className="mt-10 flex justify-center">

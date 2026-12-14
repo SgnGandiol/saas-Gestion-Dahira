@@ -93,8 +93,8 @@ class MemberAccessResolver
 
         $members = Member::where('dahira_id', $dahiraId)
             ->with('category')
-            ->withCount(['devices as active_devices' => fn ($q) => $q->whereNull('revoked_at')])
-            ->withMax(['devices as last_seen_at' => fn ($q) => $q->whereNull('revoked_at')], 'last_used_at')
+            ->withCount(['devices as active_devices' => fn ($q) => $q->active()])
+            ->withMax(['devices as last_seen_at' => fn ($q) => $q->active()], 'last_used_at')
             ->withMax(['loginLinks as pending_link_expires_at' => fn ($q) => $q->usable()->where('kind', 'link')->whereNotNull('expires_at')], 'expires_at')
             ->withMax(['loginLinks as link_created_at' => fn ($q) => $q->usable()->where('kind', 'link')->whereNull('expires_at')], 'created_at')
             ->orderBy('first_name')->orderBy('last_name')
@@ -126,8 +126,8 @@ class MemberAccessResolver
 
         $members = Member::where('dahira_id', $dahiraId)
             ->where('is_active', true)
-            ->withCount(['devices as active_devices' => fn ($q) => $q->whereNull('revoked_at')])
-            ->withMax(['devices as last_seen_at' => fn ($q) => $q->whereNull('revoked_at')], 'last_used_at')
+            ->withCount(['devices as active_devices' => fn ($q) => $q->active()])
+            ->withMax(['devices as last_seen_at' => fn ($q) => $q->active()], 'last_used_at')
             ->orderBy('first_name')->orderBy('last_name')
             ->get();
 
@@ -176,9 +176,7 @@ class MemberAccessResolver
         $device = MemberDevice::findOrFail($args['id']);
         $this->assertSameDahira($user, $device->dahira_id);
 
-        if ($device->revoked_at === null) {
-            $device->forceFill(['revoked_at' => now()])->save();
-        }
+        $device->revoke('admin');
 
         return self::device($device);
     }
@@ -213,14 +211,19 @@ class MemberAccessResolver
         }
     }
 
-    private static function device(MemberDevice $d): array
+    public static function device(MemberDevice $d): array
     {
+        // Inutilisé depuis IDLE_DAYS mais pas encore traité par la tâche quotidienne
+        $idle = $d->revoked_at === null && $d->last_used_at?->lt(now()->subDays(MemberDevice::IDLE_DAYS));
+
         return [
-            'id'           => $d->id,
-            'user_agent'   => $d->user_agent,
-            'last_used_at' => $d->last_used_at,
-            'revoked_at'   => $d->revoked_at,
-            'created_at'   => $d->created_at,
+            'id'             => $d->id,
+            'user_agent'     => $d->user_agent,
+            'label'          => MemberDevice::label($d->user_agent),
+            'last_used_at'   => $d->last_used_at,
+            'revoked_at'     => $idle ? $d->last_used_at->copy()->addDays(MemberDevice::IDLE_DAYS) : $d->revoked_at,
+            'revoked_reason' => $idle ? 'idle' : $d->revoked_reason,
+            'created_at'     => $d->created_at,
         ];
     }
 }

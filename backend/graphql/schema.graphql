@@ -1218,9 +1218,38 @@ type MemberLoginLinkPayload {
 type MemberDeviceInfo {
     id: ID!
     user_agent: String
+    "« iPhone · Safari », « Ordinateur Windows · Chrome »…"
+    label: String!
     last_used_at: DateTime
     revoked_at: DateTime
+    "admin (bureau), member (le membre), idle (inutilisé 90 jours)"
+    revoked_reason: String
     created_at: DateTime!
+}
+
+# ── Espace membre — mes appareils ───────────────────────────────
+
+extend type Query {
+    "Appareils sur lesquels le membre est connecté."
+    myDevices: [MyDevice!]!
+        @guard(with: ["member"])
+        @field(resolver: "App\\GraphQL\\Member\\MemberSpaceResolver@devices")
+}
+
+extend type Mutation {
+    "Déconnecte l'un de ses appareils ; renvoie la liste à jour."
+    revokeMyDevice(id: ID!): [MyDevice!]!
+        @guard(with: ["member"])
+        @field(resolver: "App\\GraphQL\\Member\\MemberSpaceResolver@revokeDevice")
+}
+
+type MyDevice {
+    id: ID!
+    label: String!
+    last_used_at: DateTime
+    created_at: DateTime!
+    "L'appareil utilisé en ce moment."
+    current: Boolean!
 }
 
 # ── Espace membre — transfert vers l'application installée ──────

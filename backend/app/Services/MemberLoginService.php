@@ -153,7 +153,7 @@ class MemberLoginService
             ->active()
             ->where('device_hash', MemberDeviceAuthenticator::hash($secret))
             ->where('member_id', $memberId)
-            ->update(['revoked_at' => now()]);
+            ->update(['revoked_at' => now(), 'revoked_reason' => 'member']);
     }
 
     public static function hash(string $secret): string
@@ -199,8 +199,9 @@ class MemberLoginService
                 [
                     'dahira_id'    => $member->dahira_id,
                     'user_agent'   => Str::limit((string) $request->userAgent(), 250, ''),
-                    'last_used_at' => now(),
-                    'revoked_at'   => null,
+                    'last_used_at'   => now(),
+                    'revoked_at'     => null,
+                    'revoked_reason' => null,
                 ]
             );
 

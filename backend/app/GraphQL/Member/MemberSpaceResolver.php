@@ -2,6 +2,8 @@
 
 namespace App\GraphQL\Member;
 
+use App\Models\MemberDevice;
+use App\Auth\MemberDeviceAuthenticator;
 use App\Models\Contribution;
 use App\Models\DahiraEvent;
 use App\Models\EventCategoryAmount;
@@ -242,6 +244,45 @@ class MemberSpaceResolver
             'code'       => $issued['code'],
             'expires_at' => $issued['link']->expires_at,
         ];
+    }
+
+    /** Appareils connectés du membre : celui-ci d'abord, puis du plus récent au plus ancien. */
+    public function devices(): array
+    {
+        $m = $this->member();
+        $secret = request()->cookie(MemberDeviceAuthenticator::COOKIE);
+        $current = MemberDeviceAuthenticator::isWellFormed($secret) ? MemberDeviceAuthenticator::hash($secret) : null;
+
+        return MemberDevice::withoutGlobalScope(TenantScope::class)
+            ->where('member_id', $m->id)
+            ->active()
+            ->orderByDesc('last_used_at')
+            ->orderByDesc('id')
+            ->get()
+            ->map(fn (MemberDevice $d) => [
+                'id'           => $d->id,
+                'label'        => MemberDevice::label($d->user_agent),
+                'last_used_at' => $d->last_used_at,
+                'created_at'   => $d->created_at,
+                'current'      => $current !== null && hash_equals($d->device_hash, $current),
+            ])
+            ->sortByDesc('current')                    // l'appareil utilisé en premier
+            ->values()
+            ->all();
+    }
+
+    /** Le membre déconnecte l'un de ses appareils (y compris celui-ci). */
+    public function revokeDevice(null $root, array $args): array
+    {
+        $device = MemberDevice::withoutGlobalScope(TenantScope::class)
+            ->where('member_id', $this->member()->id)
+            ->find($args['id']);
+        if (! $device) {
+            throw new \GraphQL\Error\Error('Appareil introuvable.');
+        }
+        $device->revoke('member');
+
+        return $this->devices();
     }
 
     private function member(): Member

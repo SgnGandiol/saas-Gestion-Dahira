@@ -140,6 +140,26 @@ class StaffUsersTest extends TestCase
         $this->assertNotEmpty($this->gql($this->staff('secretaire'), $active, ['id' => $tresorier->id, 'a' => false])->json('errors'));
     }
 
+    public function test_account_phone_follows_the_member_record_when_free(): void
+    {
+        $awa = $this->member('Awa', '771234567');
+        $id = $this->gql($this->admin, self::CREATE, ['i' => ['member_id' => $awa->id, 'password' => 'secret123', 'role' => 'tresorier']])->json('data.createStaffUser.id');
+
+        // Le membre change de numéro : le compte suit
+        $awa->fresh()->update(['phone' => '78 555 44 33']);
+        $this->assertSame('+221785554433', User::find($id)->phone);
+
+        // Numéro déjà pris par un autre compte : inchangé
+        User::factory()->create(['dahira_id' => $this->dahira->id, 'phone' => '+221709998877']);
+        $awa->fresh()->update(['phone' => '709998877']);
+        $this->assertSame('+221785554433', User::find($id)->phone);
+
+        // Compte existant sans téléphone rattaché à une fiche : reçoit celui de la fiche
+        $this->admin->forceFill(['phone' => null])->save();
+        $this->member('Admin', '761112233')->update(['user_id' => $this->admin->id]);
+        $this->assertSame('+221761112233', $this->admin->fresh()->phone);
+    }
+
     public function test_login_returns_permissions(): void
     {
         $u = $this->staff('organisateur');

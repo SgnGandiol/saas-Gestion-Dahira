@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Scopes\TenantScope;
+use App\Support\Phone;
 use Illuminate\Auth\Authenticatable;
 use Illuminate\Contracts\Auth\Authenticatable as AuthenticatableContract;
 use Illuminate\Database\Eloquent\Model;
@@ -41,6 +42,33 @@ class Member extends Model implements AuthenticatableContract
                 $member->forceFill(['user_id' => null])->saveQuietly();
             }
         });
+
+        // Téléphone de la fiche → identifiant du compte du bureau rattaché
+        static::saved(function (Member $member) {
+            if ($member->user_id && ($member->wasChanged('phone') || $member->wasChanged('user_id') || $member->wasRecentlyCreated)) {
+                $member->syncAccountPhone();
+            }
+        });
+    }
+
+    /**
+     * Recopie le téléphone de la fiche sur le compte du bureau rattaché,
+     * sauf s'il est invalide ou déjà l'identifiant d'un autre compte.
+     */
+    public function syncAccountPhone(): bool
+    {
+        $phone = Phone::normalize($this->phone);
+        $account = $this->user_id ? User::find($this->user_id) : null;
+        if (! $phone || ! $account || $account->phone === $phone) {
+            return false;
+        }
+        if (User::where('phone', $phone)->where('id', '!=', $account->id)->exists()) {
+            return false;
+        }
+
+        $account->forceFill(['phone' => $phone])->save();
+
+        return true;
     }
 
     protected $fillable = [

@@ -11,7 +11,7 @@ class MemberProfileChange extends Model
 {
     public const UPDATED_AT = null;
 
-    protected $fillable = ['dahira_id', 'member_id', 'field', 'before', 'after', 'actor_member_id'];
+    protected $fillable = ['dahira_id', 'member_id', 'field', 'before', 'after', 'actor_member_id', 'actor_user_id'];
 
     protected static function booted(): void
     {

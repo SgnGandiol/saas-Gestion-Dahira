@@ -6,6 +6,8 @@ use App\Models\Member;
 use App\Models\MemberDevice;
 use App\Models\MemberLoginLink;
 use App\Models\MemberProfileChange;
+use Illuminate\Validation\ValidationException;
+use Illuminate\Support\Facades\DB;
 use App\Models\Scopes\TenantScope;
 use App\Models\User;
 use App\Services\MemberLoginService;
@@ -159,6 +161,47 @@ class MemberAccessResolver
         })->all();
     }
 
+    /**
+     * Rattache (ou détache, user_id null) le compte du bureau d'un responsable à sa fiche de membre.
+     * Administrateurs uniquement ; même dahira ; un compte = une fiche.
+     */
+    public function linkUser(null $root, array $args): Member
+    {
+        $admin = Auth::guard('sanctum')->user();
+        if (! $admin instanceof User || ! $admin->hasAnyRole(['super_admin', 'admin'])) {
+            throw new AuthorizationException('Seuls les administrateurs rattachent un compte du bureau à un membre.');
+        }
+        $member = $this->member($admin, $args['member_id']);
+
+        $user = null;
+        if (! empty($args['user_id'])) {
+            $user = User::find($args['user_id']);
+            if (! $user || (int) $user->dahira_id !== (int) $member->dahira_id) {
+                throw ValidationException::withMessages(['user_id' => 'Ce compte n\'appartient pas au dahira du membre.']);
+            }
+            $other = Member::withoutGlobalScope(TenantScope::class)
+                ->where('user_id', $user->id)->where('id', '!=', $member->id)->first();
+            if ($other) {
+                throw ValidationException::withMessages(['user_id' => "Ce compte est déjà rattaché à {$other->first_name} {$other->last_name}."]);
+            }
+        }
+
+        $before = $member->user_id ? User::find($member->user_id)?->email : null;
+        if ((int) $member->user_id === (int) $user?->id) {
+            return $member;
+        }
+
+        DB::transaction(function () use ($member, $user, $before, $admin) {
+            MemberProfileChange::withoutGlobalScope(TenantScope::class)->create([
+                'dahira_id' => $member->dahira_id, 'member_id' => $member->id, 'field' => 'user_id',
+                'before' => $before, 'after' => $user?->email, 'actor_user_id' => $admin->id,
+            ]);
+            $member->forceFill(['user_id' => $user?->id])->save();
+        });
+
+        return $member->refresh();
+    }
+
     /** Modifications faites par le membre sur son profil (plus récentes d'abord). */
     public function profileChanges(null $root, array $args): array
     {
@@ -169,7 +212,8 @@ class MemberAccessResolver
             ->limit(100)
             ->get()
             ->map(fn (MemberProfileChange $c) => [
-                'id' => $c->id, 'field' => $c->field, 'before' => $c->before, 'after' => $c->after, 'created_at' => $c->created_at,
+                'id' => $c->id, 'field' => $c->field, 'before' => $c->before, 'after' => $c->after,
+                'by_office' => $c->actor_user_id !== null, 'created_at' => $c->created_at,
             ])
             ->all();
     }

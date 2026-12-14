@@ -5,6 +5,7 @@ namespace App\GraphQL\Member;
 use App\Auth\MemberDeviceAuthenticator;
 use App\Models\MemberDevice;
 use App\Services\MemberLoginService;
+use Illuminate\Support\Facades\Auth;
 use Nuwave\Lighthouse\Support\Contracts\GraphQLContext;
 
 /**
@@ -34,6 +35,15 @@ class MemberAuthResolver
     public function redeemLoginCode(null $root, array $args, GraphQLContext $context): array
     {
         $device = $this->login->redeemCode($args['code'], $context->request());
+
+        return $this->payload($device, $context);
+    }
+
+    /** Bureau → espace membre : ouvre sur cet appareil la fiche rattachée au compte connecté. */
+    public function switchFromStaff(null $root, array $args, GraphQLContext $context): array
+    {
+        $user = Auth::guard('sanctum')->user();
+        $device = $this->login->switchFromStaff($user, $context->request());
 
         return $this->payload($device, $context);
     }

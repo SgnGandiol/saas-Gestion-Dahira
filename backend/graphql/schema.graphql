@@ -1104,6 +1104,8 @@ type MemberSelf {
     house: MemberHouse
     "Membre autorisé à encaisser (financier)."
     is_collector: Boolean!
+    "Compte du bureau rattaché à ce membre (bascule vers l'espace administrateur)."
+    staff_user_id: ID
     dahira: MemberSpaceDahira!
 }
 
@@ -1858,5 +1860,22 @@ type MemberProfileChangeEntry {
     field: String!
     before: String
     after: String
+    "Modification faite par le bureau (ex. rattachement du compte : user_id)."
+    by_office: Boolean!
     created_at: DateTime!
+}
+
+# ── Bascule bureau ↔ espace membre ─────────────────────────────
+
+extend type Mutation {
+    "Administrateur : rattache (ou détache avec user_id null) un compte du bureau à une fiche de membre."
+    linkMemberUser(member_id: ID!, user_id: ID): Member!
+        @guard(with: ["sanctum"])
+        @field(resolver: "App\\GraphQL\\Member\\MemberAccessResolver@linkUser")
+
+    "Compte du bureau → espace membre : ouvre sur cet appareil la fiche rattachée (aucun lien nécessaire)."
+    switchToMemberSpace: MemberLoginPayload!
+        @guard(with: ["sanctum"])
+        @throttle(maxAttempts: 10, decayMinutes: 1)
+        @field(resolver: "App\\GraphQL\\Member\\MemberAuthResolver@switchFromStaff")
 }

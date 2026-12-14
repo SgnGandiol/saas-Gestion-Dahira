@@ -20,6 +20,8 @@ return new class extends Migration
             $table->text('before')->nullable();
             $table->text('after')->nullable();
             $table->foreignId('actor_member_id')->nullable()->constrained('members')->nullOnDelete();
+            // Modification faite par le bureau (ex. rattachement du compte)
+            $table->foreignId('actor_user_id')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamp('created_at')->useCurrent();
             $table->index(['dahira_id', 'created_at']);
             $table->index(['member_id', 'created_at']);
@@ -27,6 +29,8 @@ return new class extends Migration
 
         Schema::table('members', function (Blueprint $table) {
             $table->timestamp('photo_updated_at')->nullable();
+            // Un compte du bureau n'est rattaché qu'à une seule fiche de membre
+            $table->unique('user_id');
         });
     }
 
@@ -34,6 +38,7 @@ return new class extends Migration
     {
         Schema::dropIfExists('member_profile_changes');
         Schema::table('members', function (Blueprint $table) {
+            $table->dropUnique(['user_id']);
             $table->dropColumn('photo_updated_at');
         });
     }

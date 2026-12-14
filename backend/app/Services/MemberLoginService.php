@@ -186,24 +186,7 @@ class MemberLoginService
                 throw $invalid();
             }
 
-            $deviceSecret = $request->cookie(MemberDeviceAuthenticator::COOKIE);
-            if (! MemberDeviceAuthenticator::isWellFormed($deviceSecret)) {
-                $deviceSecret = MemberDeviceAuthenticator::newSecret();
-            }
-
-            $device = MemberDevice::withoutGlobalScopes()->updateOrCreate(
-                [
-                    'device_hash' => MemberDeviceAuthenticator::hash($deviceSecret),
-                    'member_id'   => $member->id,
-                ],
-                [
-                    'dahira_id'    => $member->dahira_id,
-                    'user_agent'   => Str::limit((string) $request->userAgent(), 250, ''),
-                    'last_used_at'   => now(),
-                    'revoked_at'     => null,
-                    'revoked_reason' => null,
-                ]
-            );
+            $device = $this->attachDevice($member, $request);
 
             if ($link->isPermanent()) {
                 // Réutilisable : on compte seulement
@@ -212,14 +195,57 @@ class MemberLoginService
                 $link->forceFill(['used_at' => now(), 'used_device_id' => $device->id, 'uses_count' => 1, 'last_used_at' => now()])->save();
             }
 
-            if ($member->account_status !== 'active') {
-                $member->forceFill(['account_status' => 'active'])->saveQuietly();
-            }
-
-            Cookie::queue(MemberDeviceAuthenticator::makeCookie($deviceSecret));
-
-            return $device->setRelation('member', $member);
+            return $device;
         });
+    }
+
+    /**
+     * Bascule du bureau vers l'espace membre : le compte connecté (mot de passe)
+     * ouvre la fiche de membre qui lui est rattachée sur cet appareil.
+     */
+    public function switchFromStaff(User $user, Request $request): MemberDevice
+    {
+        $member = Member::withoutGlobalScope(TenantScope::class)->with('dahira')->where('user_id', $user->id)->first();
+
+        if (! $member) {
+            throw ValidationException::withMessages(['member' => ['Aucune fiche de membre n\'est rattachée à votre compte. Demandez-le à l\'administrateur.']]);
+        }
+        if (! $member->is_active || ! $member->dahira?->is_active) {
+            throw ValidationException::withMessages(['member' => ['Votre fiche de membre est inactive.']]);
+        }
+
+        return DB::transaction(fn () => $this->attachDevice($member, $request));
+    }
+
+    /** Rattache le membre à l'appareil courant (cookie posé ou renouvelé). */
+    private function attachDevice(Member $member, Request $request): MemberDevice
+    {
+        $deviceSecret = $request->cookie(MemberDeviceAuthenticator::COOKIE);
+        if (! MemberDeviceAuthenticator::isWellFormed($deviceSecret)) {
+            $deviceSecret = MemberDeviceAuthenticator::newSecret();
+        }
+
+        $device = MemberDevice::withoutGlobalScopes()->updateOrCreate(
+            [
+                'device_hash' => MemberDeviceAuthenticator::hash($deviceSecret),
+                'member_id'   => $member->id,
+            ],
+            [
+                'dahira_id'      => $member->dahira_id,
+                'user_agent'     => Str::limit((string) $request->userAgent(), 250, ''),
+                'last_used_at'   => now(),
+                'revoked_at'     => null,
+                'revoked_reason' => null,
+            ]
+        );
+
+        if ($member->account_status !== 'active') {
+            $member->forceFill(['account_status' => 'active'])->saveQuietly();
+        }
+
+        Cookie::queue(MemberDeviceAuthenticator::makeCookie($deviceSecret));
+
+        return $device->setRelation('member', $member);
     }
 
     /** Code unique parmi les liens encore utilisables (tous dahiras). */

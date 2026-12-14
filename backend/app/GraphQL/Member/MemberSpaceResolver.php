@@ -44,6 +44,8 @@ class MemberSpaceResolver
             'profile_completion' => MemberProfileService::completion($m)['percent'],
             'profile_missing'    => MemberProfileService::completion($m)['missing'],
             'is_collector' => (bool) $m->is_collector,
+            // Compte du bureau rattaché (bouton « Espace administrateur »)
+            'staff_user_id' => $m->user_id,
             'category'   => $m->category ? [
                 'label'         => $m->category->label,
                 'weekly_amount' => (float) $m->category->weekly_amount,

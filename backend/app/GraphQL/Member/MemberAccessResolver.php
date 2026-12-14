@@ -4,6 +4,7 @@ namespace App\GraphQL\Member;
 
 use App\Models\Member;
 use App\Models\MemberDevice;
+use App\Models\MemberLoginLink;
 use App\Models\Scopes\TenantScope;
 use App\Models\User;
 use App\Services\MemberLoginService;
@@ -42,6 +43,7 @@ class MemberAccessResolver
             'url'        => $issued['url'],
             'code'       => $issued['code'],
             'expires_at' => $issued['link']->expires_at,
+            'created_at' => $issued['link']->created_at,
         ];
     }
 
@@ -75,6 +77,7 @@ class MemberAccessResolver
                     'url'        => $issued['url'],
                     'code'       => $issued['code'],
                     'expires_at' => $issued['link']->expires_at,
+                    'created_at' => $issued['link']->created_at,
                 ];
             })
             ->values()
@@ -92,7 +95,8 @@ class MemberAccessResolver
             ->with('category')
             ->withCount(['devices as active_devices' => fn ($q) => $q->whereNull('revoked_at')])
             ->withMax(['devices as last_seen_at' => fn ($q) => $q->whereNull('revoked_at')], 'last_used_at')
-            ->withMax(['loginLinks as pending_link_expires_at' => fn ($q) => $q->usable()], 'expires_at')
+            ->withMax(['loginLinks as pending_link_expires_at' => fn ($q) => $q->usable()->where('kind', 'link')->whereNotNull('expires_at')], 'expires_at')
+            ->withMax(['loginLinks as link_created_at' => fn ($q) => $q->usable()->where('kind', 'link')->whereNull('expires_at')], 'created_at')
             ->orderBy('first_name')->orderBy('last_name')
             ->get();
 
@@ -106,7 +110,52 @@ class MemberAccessResolver
             'active_devices'          => (int) $m->active_devices,
             'last_seen_at'            => $m->last_seen_at,
             'pending_link_expires_at' => $m->pending_link_expires_at,
+            'link_created_at'         => $m->link_created_at,
         ])->all();
+    }
+
+    /**
+     * Liens permanents de tous les membres actifs, réaffichables (lien + code).
+     * Un membre sans lien (ou avec un ancien lien non réaffichable) a url = null.
+     */
+    public function links(null $root, array $args): array
+    {
+        $user     = $this->authorize();
+        $dahiraId = (int) $args['dahira_id'];
+        $this->assertSameDahira($user, $dahiraId);
+
+        $members = Member::where('dahira_id', $dahiraId)
+            ->where('is_active', true)
+            ->withCount(['devices as active_devices' => fn ($q) => $q->whereNull('revoked_at')])
+            ->withMax(['devices as last_seen_at' => fn ($q) => $q->whereNull('revoked_at')], 'last_used_at')
+            ->orderBy('first_name')->orderBy('last_name')
+            ->get();
+
+        $links = MemberLoginLink::where('dahira_id', $dahiraId)
+            ->where('kind', MemberLoginLink::KIND_LINK)
+            ->whereNull('expires_at')
+            ->usable()
+            ->orderBy('id')
+            ->get()
+            ->keyBy('member_id');                      // le plus récent l'emporte
+
+        return $members->map(function (Member $m) use ($links) {
+            $link  = $links->get($m->id);
+            $token = $link?->token_encrypted;
+
+            return [
+                'member_id'      => $m->id,
+                'full_name'      => trim("{$m->first_name} {$m->last_name}"),
+                'phone'          => $m->phone,
+                'url'            => $token ? MemberLoginService::url($token) : null,
+                'code'           => $token ? $link->code_encrypted : null,
+                'created_at'     => $link?->created_at,
+                'uses_count'     => (int) ($link?->uses_count ?? 0),
+                'link_last_used' => $link?->last_used_at,
+                'active_devices' => (int) $m->active_devices,
+                'last_seen_at'   => $m->last_seen_at,
+            ];
+        })->all();
     }
 
     public function devices(null $root, array $args): array

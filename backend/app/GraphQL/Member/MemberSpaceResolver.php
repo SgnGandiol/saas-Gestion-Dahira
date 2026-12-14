@@ -230,14 +230,13 @@ class MemberSpaceResolver
     }
 
     /**
-     * Le membre connecté (ex. dans Safari) génère un code à usage unique pour
-     * se connecter dans l'application installée, qui ne partage pas le stockage
-     * du navigateur sur iPhone. Invalide les liens encore valides du membre.
+     * Le membre connecté génère un code à usage unique (15 min) pour connecter un
+     * autre appareil (ordinateur, tablette, application installée sur iPhone).
+     * Son lien permanent n'est pas touché.
      */
     public function transferCode(): array
     {
-        $issued = app(MemberLoginService::class)
-            ->issue($this->member(), null, MemberLoginService::TRANSFER_TTL_MINUTES);
+        $issued = app(MemberLoginService::class)->issueTransfer($this->member());
 
         return [
             'code'       => $issued['code'],

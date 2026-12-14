@@ -17,53 +17,115 @@ use Illuminate\Validation\ValidationException;
 /**
  * Connexion des membres sans mot de passe.
  *
- * issue()        : l'admin génère un lien (+ code à 6 chiffres) pour un membre ;
- *                  les liens encore valides de ce membre sont invalidés.
- * redeemToken()  : ouverture du lien /l/{token} puis clic « Se connecter ».
- * redeemCode()   : saisie du code dans la PWA (cas iOS).
- * Les deux consomment le lien et rattachent le membre à l'appareil courant
- * (cookie sgd_device créé s'il n'existe pas : un appareil = plusieurs profils).
+ * issue()         : le bureau génère le lien permanent du membre (+ code de 8 caractères),
+ *                   réutilisable sur tous ses appareils jusqu'à régénération ; lien et code
+ *                   sont conservés chiffrés pour pouvoir être réaffichés.
+ * issueTransfer() : le membre connecté obtient un code à 6 chiffres, 15 min, usage unique,
+ *                   pour connecter un autre appareil.
+ * redeemToken()   : ouverture du lien /l/{token} puis clic « Se connecter ».
+ * redeemCode()    : saisie d'un code (lien permanent ou transfert).
+ * Rattache le membre à l'appareil courant (cookie sgd_device créé s'il n'existe pas :
+ * un appareil = plusieurs profils). Seuls les codes de transfert (et les anciens liens
+ * de 7 jours) sont consommés.
  */
 class MemberLoginService
 {
-    public const LINK_TTL_DAYS = 7;
-
-    /** Code de transfert navigateur → application installée (iPhone). */
+    /** Code de transfert vers un autre appareil (depuis l'espace membre). */
     public const TRANSFER_TTL_MINUTES = 15;
 
+    /** Code permanent : 8 caractères sans 0/O, 1/I/L (≈ 8,5 × 10¹¹ combinaisons). */
+    public const CODE_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+    public const CODE_LENGTH = 8;
+
     /**
+     * Lien permanent du membre ; remplace son lien précédent (les appareils déjà connectés le restent).
+     *
      * @return array{link: MemberLoginLink, token: string, code: string, url: string}
      */
-    public function issue(Member $member, ?User $creator = null, ?int $ttlMinutes = null): array
+    public function issue(Member $member, ?User $creator = null): array
     {
-        $expiresAt = $ttlMinutes ? now()->addMinutes($ttlMinutes) : now()->addDays(self::LINK_TTL_DAYS);
-
-        return DB::transaction(function () use ($member, $creator, $expiresAt) {
-            // Un seul lien actif par membre : régénérer invalide l'ancien
-            MemberLoginLink::withoutGlobalScope(TenantScope::class)
-                ->where('member_id', $member->id)
-                ->usable()
-                ->update(['expires_at' => now()]);
+        return DB::transaction(function () use ($member, $creator) {
+            $this->expire($member, MemberLoginLink::KIND_LINK);
 
             $token = bin2hex(random_bytes(24));
-            $code  = $this->uniqueCode();
+            $code  = $this->uniqueCode(fn () => self::randomCode());
+
+            $link = MemberLoginLink::withoutGlobalScope(TenantScope::class)->create([
+                'dahira_id'       => $member->dahira_id,
+                'member_id'       => $member->id,
+                'kind'            => MemberLoginLink::KIND_LINK,
+                'token_hash'      => self::hash($token),
+                'code_hash'       => self::hash($code),
+                'token_encrypted' => $token,
+                'code_encrypted'  => $code,
+                'expires_at'      => null,
+                'created_by'      => $creator?->id,
+            ]);
+
+            return ['link' => $link, 'token' => $token, 'code' => $code, 'url' => self::url($token)];
+        });
+    }
+
+    /**
+     * Code à 6 chiffres, 15 min, usage unique, pour connecter un autre appareil.
+     * Ne touche pas au lien permanent du membre.
+     *
+     * @return array{link: MemberLoginLink, code: string}
+     */
+    public function issueTransfer(Member $member): array
+    {
+        return DB::transaction(function () use ($member) {
+            $this->expire($member, MemberLoginLink::KIND_TRANSFER);
+            $code = $this->uniqueCode(fn () => str_pad((string) random_int(0, 999_999), 6, '0', STR_PAD_LEFT));
 
             $link = MemberLoginLink::withoutGlobalScope(TenantScope::class)->create([
                 'dahira_id'  => $member->dahira_id,
                 'member_id'  => $member->id,
-                'token_hash' => self::hash($token),
+                'kind'       => MemberLoginLink::KIND_TRANSFER,
+                'token_hash' => self::hash(bin2hex(random_bytes(24))),     // pas de lien : code seulement
                 'code_hash'  => self::hash($code),
-                'expires_at' => $expiresAt,
-                'created_by' => $creator?->id,
+                'expires_at' => now()->addMinutes(self::TRANSFER_TTL_MINUTES),
             ]);
 
-            return [
-                'link'  => $link,
-                'token' => $token,
-                'code'  => $code,
-                'url'   => rtrim((string) config('app.frontend_url', config('app.url')), '/') . '/l/' . $token,
-            ];
+            return ['link' => $link, 'code' => $code];
         });
+    }
+
+    /** Lien permanent utilisable du membre, s'il existe et peut être réaffiché. */
+    public function currentLink(int $memberId): ?MemberLoginLink
+    {
+        return MemberLoginLink::withoutGlobalScope(TenantScope::class)
+            ->where('member_id', $memberId)
+            ->where('kind', MemberLoginLink::KIND_LINK)
+            ->whereNull('expires_at')
+            ->usable()
+            ->latest('id')
+            ->first();
+    }
+
+    public static function url(string $token): string
+    {
+        return rtrim((string) config('app.frontend_url', config('app.url')), '/') . '/l/' . $token;
+    }
+
+    /** Invalide les liens encore utilisables d'un membre, d'un type donné. */
+    private function expire(Member $member, string $kind): void
+    {
+        MemberLoginLink::withoutGlobalScope(TenantScope::class)
+            ->where('member_id', $member->id)
+            ->where('kind', $kind)
+            ->usable()
+            ->update(['expires_at' => now()]);
+    }
+
+    private static function randomCode(): string
+    {
+        $code = '';
+        for ($i = 0; $i < self::CODE_LENGTH; $i++) {
+            $code .= self::CODE_ALPHABET[random_int(0, strlen(self::CODE_ALPHABET) - 1)];
+        }
+
+        return $code;
     }
 
     public function redeemToken(string $token, Request $request): MemberDevice
@@ -73,7 +135,8 @@ class MemberLoginService
 
     public function redeemCode(string $code, Request $request): MemberDevice
     {
-        $code = preg_replace('/\D/', '', $code) ?? '';
+        // Espaces, tirets, minuscules tolérés
+        $code = preg_replace('/[^A-Z0-9]/', '', strtoupper($code)) ?? '';
 
         return $this->redeem('code_hash', $code, $request, 'code');
     }
@@ -101,7 +164,7 @@ class MemberLoginService
     private function redeem(string $column, string $secret, Request $request, string $field): MemberDevice
     {
         $invalid = fn () => ValidationException::withMessages([
-            $field => ['Ce lien ou ce code est invalide, déjà utilisé ou expiré. Demandez-en un nouveau.'],
+            $field => ['Ce lien ou ce code est invalide ou n\'est plus valable. Demandez-en un nouveau au bureau.'],
         ]);
 
         if ($secret === '') {
@@ -141,7 +204,12 @@ class MemberLoginService
                 ]
             );
 
-            $link->forceFill(['used_at' => now(), 'used_device_id' => $device->id])->save();
+            if ($link->isPermanent()) {
+                // Réutilisable : on compte seulement
+                $link->forceFill(['uses_count' => $link->uses_count + 1, 'last_used_at' => now(), 'used_device_id' => $device->id])->save();
+            } else {
+                $link->forceFill(['used_at' => now(), 'used_device_id' => $device->id, 'uses_count' => 1, 'last_used_at' => now()])->save();
+            }
 
             if ($member->account_status !== 'active') {
                 $member->forceFill(['account_status' => 'active'])->saveQuietly();
@@ -153,11 +221,11 @@ class MemberLoginService
         });
     }
 
-    /** Code à 6 chiffres, unique parmi les liens encore utilisables (tous dahiras). */
-    private function uniqueCode(): string
+    /** Code unique parmi les liens encore utilisables (tous dahiras). */
+    private function uniqueCode(callable $make): string
     {
         for ($i = 0; $i < 10; $i++) {
-            $code = str_pad((string) random_int(0, 999_999), 6, '0', STR_PAD_LEFT);
+            $code = $make();
 
             $taken = MemberLoginLink::withoutGlobalScope(TenantScope::class)
                 ->usable()

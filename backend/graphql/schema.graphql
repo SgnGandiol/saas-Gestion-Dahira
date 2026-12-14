@@ -1192,7 +1192,7 @@ extend type Query {
 }
 
 extend type Mutation {
-    "Génère un lien + code de connexion pour un membre (invalide le précédent). Affiché une seule fois."
+    "Génère le lien permanent (+ code) d'un membre, valable sur tous ses appareils. Remplace le précédent."
     generateMemberLoginLink(member_id: ID!): MemberLoginLinkPayload!
         @guard(with: ["sanctum"])
         @field(resolver: "App\\GraphQL\\Member\\MemberAccessResolver@generate")
@@ -1208,9 +1208,11 @@ type MemberLoginLinkPayload {
     full_name: String
     phone: String
     url: String!
-    "Code à 6 chiffres, à saisir dans l'application installée (iPhone)."
+    "Code de 8 caractères, à saisir sur un appareil (page Profils) à la place du lien."
     code: String!
-    expires_at: DateTime!
+    "Null : lien permanent (valable jusqu'à régénération)."
+    expires_at: DateTime
+    created_at: DateTime
 }
 
 type MemberDeviceInfo {
@@ -1224,7 +1226,7 @@ type MemberDeviceInfo {
 # ── Espace membre — transfert vers l'application installée ──────
 
 extend type Mutation {
-    "Code à usage unique (15 min) pour connecter l'application installée sur iPhone."
+    "Code à usage unique (15 min) pour connecter un autre appareil."
     issueTransferCode: MemberTransferCode!
         @guard(with: ["member"])
         @throttle(name: "member-login")
@@ -1246,7 +1248,7 @@ extend type Query {
 }
 
 extend type Mutation {
-    "Génère un lien + code pour plusieurs membres (200 max). Invalide leurs liens précédents."
+    "Génère le lien permanent de plusieurs membres (200 max). Remplace leurs liens précédents."
     generateMemberLoginLinks(member_ids: [ID!]! @rulesForArray(apply: ["min:1", "max:200"])): [MemberLoginLinkPayload!]!
         @guard(with: ["sanctum"])
         @field(resolver: "App\\GraphQL\\Member\\MemberAccessResolver@generateMany")
@@ -1262,8 +1264,32 @@ type MemberAccessRow {
     category_label: String
     active_devices: Int!
     last_seen_at: DateTime
-    "Fin de validité du lien non utilisé, s'il y en a un."
+    "Ancien lien de 7 jours encore valable (avant les liens permanents)."
     pending_link_expires_at: DateTime
+    "Date de création du lien permanent, s'il y en a un."
+    link_created_at: DateTime
+}
+
+extend type Query {
+    "Liens permanents de tous les membres actifs (lien + code réaffichables)."
+    memberLoginLinks(dahira_id: ID!): [MemberLinkRow!]!
+        @guard(with: ["sanctum"])
+        @field(resolver: "App\\GraphQL\\Member\\MemberAccessResolver@links")
+}
+
+type MemberLinkRow {
+    member_id: ID!
+    full_name: String!
+    phone: String
+    "Null : pas de lien permanent (à générer)."
+    url: String
+    code: String
+    created_at: DateTime
+    "Connexions faites avec ce lien."
+    uses_count: Int!
+    link_last_used: DateTime
+    active_devices: Int!
+    last_seen_at: DateTime
 }
 
 # ── Statistiques d'événement (Ziar, Thiant…) par catégorie ─────

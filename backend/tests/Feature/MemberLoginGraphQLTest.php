@@ -64,37 +64,74 @@ class MemberLoginGraphQLTest extends TestCase
         $this->assertTrue(MemberDeviceAuthenticator::isWellFormed($cookie->getValue()));
         $this->assertGreaterThan(now()->addDays(399)->timestamp, $cookie->getExpiresTime());
 
-        $this->assertNotNull(MemberLoginLink::withoutGlobalScopes()->find($issued['link']->id)->used_at);
+        $link = MemberLoginLink::withoutGlobalScopes()->find($issued['link']->id);
+        $this->assertNull($link->used_at);                       // lien permanent : jamais consommé
+        $this->assertSame(1, $link->uses_count);
         $this->assertSame('active', $this->awa->fresh()->account_status);
     }
 
-    public function test_a_link_works_only_once(): void
+    public function test_permanent_link_and_code_work_on_several_devices(): void
     {
         $issued = app(MemberLoginService::class)->issue($this->awa);
+        $this->assertMatchesRegularExpression('/^['.MemberLoginService::CODE_ALPHABET.']{8}$/', $issued['code']);
 
-        $this->consume($issued['token']);
-        $second = $this->gql('mutation($t: String!) { consumeLoginLink(token: $t) { profile { member_id } } }', ['t' => $issued['token']]);
+        $phone  = $this->consume($issued['token']);
+        $tablet = $this->consume($issued['token']);
+        $laptop = $this->gql('mutation($c: String!) { redeemLoginCode(code: $c) { profile { member_id } } }',
+            ['c' => strtolower(substr($issued['code'], 0, 4).'-'.substr($issued['code'], 4))]);   // minuscules + tiret tolérés
+        $laptop->assertJsonPath('data.redeemLoginCode.profile.member_id', (string) $this->awa->id);
 
-        $this->assertNotEmpty($second->json('errors'));
-        $this->assertNull($second->json('data.consumeLoginLink'));
+        $this->assertNotSame($phone, $tablet);
+        $this->assertSame(3, MemberDevice::withoutGlobalScopes()->where('member_id', $this->awa->id)->whereNull('revoked_at')->count());
+        $this->assertSame(3, MemberLoginLink::withoutGlobalScopes()->find($issued['link']->id)->uses_count);
+
+        // Toujours valable un an plus tard
+        $this->travel(365)->days();
+        $this->assertNull($this->consumeRaw($issued['token'])->json('errors'));
     }
 
-    public function test_expired_or_regenerated_links_are_rejected(): void
+    public function test_regenerating_replaces_the_link_but_keeps_connected_devices(): void
     {
         $service = app(MemberLoginService::class);
 
-        $old = $service->issue($this->awa);
-        $new = $service->issue($this->awa); // régénérer invalide l'ancien
-        $this->assertNotEmpty($this->consumeRaw($old['token'])->json('errors'));
+        $old    = $service->issue($this->awa);
+        $device = $this->consume($old['token']);
+        $new    = $service->issue($this->awa);
 
-        $this->travel(MemberLoginService::LINK_TTL_DAYS + 1)->days();
-        $this->assertNotEmpty($this->consumeRaw($new['token'])->json('errors'));
+        $this->assertNotEmpty($this->consumeRaw($old['token'])->json('errors'));
+        $this->assertNotEmpty($this->gql('mutation($c: String!) { redeemLoginCode(code: $c) { profile { member_id } } }', ['c' => $old['code']])->json('errors'));
+        $this->assertNull($this->consumeRaw($new['token'])->json('errors'));
+        $this->assertNull($this->gql('{ memberMe { id } }', [], $device, $this->awa->id)->json('errors'));   // déjà connecté : reste connecté
+    }
+
+    public function test_link_and_code_are_stored_encrypted(): void
+    {
+        $issued = app(MemberLoginService::class)->issue($this->awa);
+        $raw = DB::table('member_login_links')->where('id', $issued['link']->id)->first();
+
+        $this->assertStringNotContainsString($issued['token'], (string) $raw->token_encrypted);
+        $this->assertStringNotContainsString($issued['code'], (string) $raw->code_encrypted);
+        $this->assertSame($issued['token'], app(MemberLoginService::class)->currentLink($this->awa->id)->token_encrypted);
+    }
+
+    public function test_legacy_seven_day_links_stay_single_use(): void
+    {
+        // Lien généré avant le passage aux liens permanents
+        $token = bin2hex(random_bytes(24));
+        MemberLoginLink::withoutGlobalScopes()->create([
+            'dahira_id' => $this->awa->dahira_id, 'member_id' => $this->awa->id, 'kind' => 'link',
+            'token_hash' => MemberLoginService::hash($token), 'code_hash' => MemberLoginService::hash('123456'),
+            'expires_at' => now()->addDays(7),
+        ]);
+
+        $this->consume($token);
+        $this->assertNotEmpty($this->consumeRaw($token)->json('errors'));
     }
 
     public function test_code_can_be_typed_with_spaces(): void
     {
         $issued = app(MemberLoginService::class)->issue($this->awa);
-        $typed  = substr($issued['code'], 0, 3) . ' ' . substr($issued['code'], 3);
+        $typed  = substr($issued['code'], 0, 4) . ' ' . substr($issued['code'], 4);
 
         $response = $this->gql('mutation($c: String!) { redeemLoginCode(code: $c) { profile { member_id } } }', ['c' => $typed]);
 
@@ -239,6 +276,12 @@ class MemberLoginGraphQLTest extends TestCase
         $app = $this->gql('mutation($c: String!) { redeemLoginCode(code: $c) { profile { member_id } } }', ['c' => $code]);
         $app->assertJsonPath('data.redeemLoginCode.profile.member_id', (string) $this->awa->id);
         $this->assertNotSame($browser, $app->getCookie(MemberDeviceAuthenticator::COOKIE, false)->getValue());
+
+        // Usage unique
+        $this->assertNotEmpty($this->gql('mutation($c: String!) { redeemLoginCode(code: $c) { profile { member_id } } }', ['c' => $code])->json('errors'));
+
+        // Le lien permanent n'est pas touché par les codes de transfert
+        $this->assertNotNull(app(MemberLoginService::class)->currentLink($this->awa->id));
 
         // Un code de transfert non utilisé expire après 15 minutes
         $late = $this->gql('mutation { issueTransferCode { code } }', [], $browser, $this->awa->id)

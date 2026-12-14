@@ -45,7 +45,8 @@ class MemberAccessAdminTest extends TestCase
             ->json('data.generateMemberLoginLink');
 
         $this->assertMatchesRegularExpression('#/l/[a-f0-9]{48}$#', $data['url']);
-        $this->assertMatchesRegularExpression('/^\d{6}$/', $data['code']);
+        $this->assertMatchesRegularExpression('/^[A-Z0-9]{8}$/', $data['code']);
+        $this->assertNull($data['expires_at']);                           // permanent
 
         $redeem = $this->anonymous('mutation($c: String!) { redeemLoginCode(code: $c) { profile { member_id } } }', ['c' => $data['code']]);
         $redeem->assertJsonPath('data.redeemLoginCode.profile.member_id', (string) $this->awa->id);
@@ -125,21 +126,43 @@ class MemberAccessAdminTest extends TestCase
         $this->assertNull($mixed->json('data'));
     }
 
-    public function test_access_overview_reports_devices_and_pending_links(): void
+    public function test_access_overview_reports_devices_and_links(): void
     {
         $admin = $this->user('admin');
         $this->asUser($admin, $this->generateQuery(), ['m' => $this->awa->id]);
 
-        $rows = $this->asUser($admin, 'query($d: ID!) { memberAccessOverview(dahira_id: $d) { full_name active_devices pending_link_expires_at } }',
+        $rows = $this->asUser($admin, 'query($d: ID!) { memberAccessOverview(dahira_id: $d) { full_name active_devices pending_link_expires_at link_created_at } }',
             ['d' => $this->dahiraA->id])->json('data.memberAccessOverview');
 
         $this->assertSame('Awa Loum', $rows[0]['full_name']);
         $this->assertSame(0, $rows[0]['active_devices']);
-        $this->assertNotNull($rows[0]['pending_link_expires_at']);
+        $this->assertNull($rows[0]['pending_link_expires_at']);
+        $this->assertNotNull($rows[0]['link_created_at']);
 
         $other = $this->asUser($this->user('admin', $this->dahiraB), 'query($d: ID!) { memberAccessOverview(dahira_id: $d) { full_name } }',
             ['d' => $this->dahiraA->id]);
         $this->assertNotEmpty($other->json('errors'));
+    }
+
+    public function test_admin_lists_every_link_with_its_code(): void
+    {
+        $admin = $this->user('admin');
+        $issued = $this->asUser($admin, $this->generateQuery(), ['m' => $this->awa->id])->json('data.generateMemberLoginLink');
+        $this->anonymous('mutation($c: String!) { redeemLoginCode(code: $c) { profile { member_id } } }', ['c' => $issued['code']]);
+
+        $query = 'query($d: ID!) { memberLoginLinks(dahira_id: $d) { full_name url code uses_count active_devices created_at } }';
+        $rows = collect($this->asUser($admin, $query, ['d' => $this->dahiraA->id])->json('data.memberLoginLinks'))->keyBy('full_name');
+
+        $awa = $rows['Awa Loum'];
+        $this->assertSame([$issued['url'], $issued['code'], 1, 1], [$awa['url'], $awa['code'], $awa['uses_count'], $awa['active_devices']]);
+
+        // Réaffichage : toujours le même lien tant qu'il n'est pas régénéré
+        $again = collect($this->asUser($admin, $query, ['d' => $this->dahiraA->id])->json('data.memberLoginLinks'))->keyBy('full_name');
+        $this->assertSame($issued['code'], $again['Awa Loum']['code']);
+
+        // Trésorier, autre dahira : refusé
+        $this->assertNotEmpty($this->asUser($this->user('tresorier'), $query, ['d' => $this->dahiraA->id])->json('errors'));
+        $this->assertNotEmpty($this->asUser($this->user('admin', $this->dahiraB), $query, ['d' => $this->dahiraA->id])->json('errors'));
     }
 
     // ── helpers ──────────────────────────────────────────────────

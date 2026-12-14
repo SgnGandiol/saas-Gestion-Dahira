@@ -10,6 +10,7 @@ import { CREATE_HOUSE } from '@/graphql/mutations/families'
 import { GET_HOUSES } from '@/graphql/queries/families'
 import { GET_MEMBER_CATEGORIES } from '@/graphql/queries/categories'
 import { Member, House, MemberCategory } from '@/types'
+import { apolloErrorMessage } from '@/lib/utils'
 
 // Backend base URL derived from GraphQL endpoint
 const BACKEND = (process.env.NEXT_PUBLIC_GRAPHQL_URL ?? 'http://localhost:8081/graphql').replace('/graphql', '')
@@ -75,12 +76,12 @@ export function MemberModal({ isOpen, onClose, onSuccess, dahiraId, member }: Me
   // ── Mutations ────────────────────────────────────────────────
   const [createMember, { loading: createLoading }] = useMutation(CREATE_MEMBER, {
     onCompleted: () => { onSuccess(); handleClose() },
-    onError: (err: any) => setError(err.graphQLErrors?.[0]?.message ?? 'Erreur lors de la création'),
+    onError: (err: any) => setError(apolloErrorMessage(err)),
   })
 
   const [updateMember, { loading: updateLoading }] = useMutation(UPDATE_MEMBER, {
     onCompleted: () => { onSuccess(); handleClose() },
-    onError: (err: any) => setError(err.graphQLErrors?.[0]?.message ?? 'Erreur lors de la mise à jour'),
+    onError: (err: any) => setError(apolloErrorMessage(err)),
   })
 
   const [createHouse, { loading: houseLoading }] = useMutation(CREATE_HOUSE, {
@@ -91,7 +92,7 @@ export function MemberModal({ isOpen, onClose, onSuccess, dahiraId, member }: Me
         resetHouseForm()
       })
     },
-    onError: (err: any) => setHouseError(err.graphQLErrors?.[0]?.message ?? 'Erreur création maison'),
+    onError: (err: any) => setHouseError(apolloErrorMessage(err)),
   })
 
   // ── Photo helpers ────────────────────────────────────────────

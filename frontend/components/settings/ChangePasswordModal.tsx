@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useMutation } from '@apollo/client/react'
 import { X, Eye, EyeOff, KeyRound } from 'lucide-react'
 import { CHANGE_USER_PASSWORD } from '@/graphql/mutations/auth'
+import { apolloErrorMessage } from '@/lib/utils'
 
 interface Props {
   userId:   string
@@ -20,7 +21,7 @@ export function ChangePasswordModal({ userId, userName, onClose }: Props) {
 
   const [changePassword, { loading }] = useMutation(CHANGE_USER_PASSWORD, {
     onCompleted: () => setSuccess(true),
-    onError: (err) => setError(err.graphQLErrors?.[0]?.message ?? 'Erreur lors du changement.'),
+    onError: (err) => setError(apolloErrorMessage(err)),
   })
 
   function validate() {

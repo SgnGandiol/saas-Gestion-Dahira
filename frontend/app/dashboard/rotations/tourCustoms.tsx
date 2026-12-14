@@ -23,6 +23,7 @@ import type { Member, House, Rotation } from '@/types'
 import { GET_MEMBERS } from '@/graphql/queries/members'
 import { GET_HOUSES } from '@/graphql/queries/families'
 import { PLAN_CUSTOM_ROTATIONS, REORDER_ROTATIONS } from '@/graphql/mutations/rotations'
+import { apolloErrorMessage } from '@/lib/utils'
 
 // ── Types internes ─────────────────────────────────────────────
 interface PlannerRow {
@@ -188,7 +189,7 @@ export function TourCustomPlanner({ dahiraId, tourDay, onClose, onSuccess }: Tou
       onSuccess()
     },
     onError: e => {
-      alert(e.graphQLErrors?.[0]?.message ?? e.message)
+      alert(apolloErrorMessage(e))
       setStep('confirm')
     },
   })
@@ -559,7 +560,7 @@ export function RotationReorderPlanner({
   const [reorderMutation] = useMutation(REORDER_ROTATIONS, {
     onCompleted: () => { setStep('done'); onSuccess() },
     onError: e => {
-      alert(e.graphQLErrors?.[0]?.message ?? e.message)
+      alert(apolloErrorMessage(e))
       setStep('confirm')
     },
   })

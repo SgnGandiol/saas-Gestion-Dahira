@@ -10,7 +10,7 @@ import { useActiveDahiraId } from '@/hooks/useActiveDahira'
 import { GET_ROTATIONS } from '@/graphql/queries/rotations'
 import { GET_MEMBERS } from '@/graphql/queries/members'
 import { CREATE_ASSIGNMENT, TOGGLE_ASSIGNMENT, DELETE_ASSIGNMENT } from '@/graphql/mutations/rotations'
-import { formatDate } from '@/lib/utils'
+import { formatDate, apolloErrorMessage } from '@/lib/utils'
 
 const TASKS = [
   { value: 'lecture_khassaides', label: 'Lecture des Khassaides', icon: '📖' },
@@ -44,17 +44,17 @@ export default function AssignmentsPage() {
 
   const [createAssignment, { loading: saving }] = useMutation(CREATE_ASSIGNMENT, {
     onCompleted: () => { setShowModal(false); setAMemberId(''); setANotes('') },
-    onError: (e) => alert(e.graphQLErrors?.[0]?.message ?? e.message),
+    onError: (e) => alert(apolloErrorMessage(e)),
     refetchQueries: ['GetRotations'],
   })
 
   const [toggleAssignment] = useMutation(TOGGLE_ASSIGNMENT, {
-    onError: (e) => alert(e.message),
+    onError: (e) => alert(apolloErrorMessage(e)),
     refetchQueries: ['GetRotations'],
   })
 
   const [deleteAssignment] = useMutation(DELETE_ASSIGNMENT, {
-    onError: (e) => alert(e.message),
+    onError: (e) => alert(apolloErrorMessage(e)),
     refetchQueries: ['GetRotations'],
   })
 

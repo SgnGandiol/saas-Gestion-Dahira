@@ -1,5 +1,6 @@
 'use client'
 
+import { apolloErrorMessage } from '@/lib/utils'
 import { useQuery, useMutation } from '@apollo/client/react'
 import Link from 'next/link'
 import { Users, Plus, Search, Edit2, Trash2, Home, Phone, X, UserCheck, UserX, Eye, Link2, Send, KeyRound, Wallet } from 'lucide-react'
@@ -63,7 +64,7 @@ export default function MembersPage() {
 
   const [deleteMember, { loading: deleteLoading }] = useMutation(DELETE_MEMBER, {
     onCompleted: () => refetch(),
-    onError: (err: any) => alert('Erreur: ' + (err?.graphQLErrors?.[0]?.message ?? err.message)),
+    onError: (err) => alert('Erreur : ' + apolloErrorMessage(err)),
   })
 
   // Financiers : membres autorisés à encaisser depuis leur espace (administrateur uniquement)
@@ -86,7 +87,7 @@ export default function MembersPage() {
       alert(p.sent ? 'Invitation envoyée.' : `Lien généré mais non envoyé : ${p.send_error ?? 'canal indisponible'}\n\n${p.url}`)
       refetch()
     },
-    onError: (err: any) => alert('Erreur: ' + (err?.graphQLErrors?.[0]?.message ?? err.message)),
+    onError: (err) => alert('Erreur : ' + apolloErrorMessage(err)),
   })
 
   const handleInvite = (m: any) => {

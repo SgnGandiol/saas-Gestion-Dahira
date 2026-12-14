@@ -15,8 +15,9 @@ const FIELD_LABELS: Record<string, string> = {
   'input.admin_password': 'Mot de passe admin',
 }
 
-function extractGraphQLError(err: { graphQLErrors?: { message: string; extensions?: { validation?: Record<string, string[]> } }[]; message: string }): string {
-  const gqlErr = err.graphQLErrors?.[0]
+// Apollo 4 : CombinedGraphQLErrors expose `errors` (plus de `graphQLErrors`)
+function extractGraphQLError(err: { errors?: readonly { message: string; extensions?: { validation?: Record<string, string[]> } }[]; message: string }): string {
+  const gqlErr = err.errors?.[0]
   if (!gqlErr) return err.message
 
   const validation = (gqlErr.extensions?.validation ?? {}) as Record<string, string[]>

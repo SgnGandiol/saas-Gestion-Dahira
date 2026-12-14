@@ -1,5 +1,6 @@
 'use client'
 
+import { apolloErrorMessage } from '@/lib/utils'
 import { useQuery, useMutation } from '@apollo/client/react'
 import { Home, Plus, Search, Edit2, Trash2 } from 'lucide-react'
 import { useState } from 'react'
@@ -42,17 +43,17 @@ export default function MaisonsPage() {
 
   const [createHouse, { loading: createLoading }] = useMutation(CREATE_HOUSE, {
     onCompleted: () => { refetch(); closeModal() },
-    onError: (e) => setFormError(e.graphQLErrors?.[0]?.message ?? 'Erreur lors de la création'),
+    onError: (e) => setFormError(apolloErrorMessage(e)),
   })
 
   const [updateHouse, { loading: updateLoading }] = useMutation(UPDATE_HOUSE, {
     onCompleted: () => { refetch(); closeModal() },
-    onError: (e) => setFormError(e.graphQLErrors?.[0]?.message ?? 'Erreur lors de la mise à jour'),
+    onError: (e) => setFormError(apolloErrorMessage(e)),
   })
 
   const [deleteHouse, { loading: deleteLoading }] = useMutation(DELETE_HOUSE, {
     onCompleted: () => refetch(),
-    onError: (e) => alert(e.graphQLErrors?.[0]?.message ?? e.message),
+    onError: (e) => alert(apolloErrorMessage(e)),
   })
 
   const houses: House[] = data?.houses?.data ?? []

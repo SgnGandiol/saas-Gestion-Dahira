@@ -29,7 +29,7 @@ import {
   APPLY_REBUILD,
 } from '@/graphql/mutations/rotationEngine'
 import { Rotation, MemberAvailabilityStatus, CascadePreview, RotationMotif } from '@/types'
-import { formatDate } from '@/lib/utils'
+import { formatDate, apolloErrorMessage } from '@/lib/utils'
 import dynamic from 'next/dynamic'
 
 const TourCustomPlanner = dynamic(
@@ -272,7 +272,7 @@ export default function RotationsPage() {
   // ── Mutations ─────────────────────────────────────────────────
   const [autoSchedule, { loading: autoLoading }] = useMutation(AUTO_SCHEDULE_ROTATION, {
     onCompleted: () => { setShowAutoModal(false); refetch() },
-    onError: (e) => alert(e.graphQLErrors?.[0]?.message ?? e.message),
+    onError: (e) => alert(apolloErrorMessage(e)),
   })
 
   const [manualSchedule, { loading: manualLoading }] = useMutation(SCHEDULE_ROTATION, {
@@ -285,7 +285,7 @@ export default function RotationsPage() {
         closeManualModal()
       }
     },
-    onError: (e) => alert(e.graphQLErrors?.[0]?.message ?? e.message),
+    onError: (e) => alert(apolloErrorMessage(e)),
   })
 
   const [updateStatus] = useMutation(UPDATE_ROTATION_STATUS, {
@@ -295,12 +295,12 @@ export default function RotationsPage() {
 
   const [rescheduleRotation, { loading: rescheduleLoading }] = useMutation(RESCHEDULE_ROTATION, {
     onCompleted: () => { setRescheduleStep('done') ; refetch() },
-    onError: (e) => { alert(e.graphQLErrors?.[0]?.message ?? e.message) },
+    onError: (e) => { alert(apolloErrorMessage(e)) },
   })
 
   const [cancelRotation, { loading: cancelLoading }] = useMutation(CANCEL_ROTATION, {
     onCompleted: () => { setCancelStep('done'); refetch() },
-    onError: (e) => { alert(e.graphQLErrors?.[0]?.message ?? e.message) },
+    onError: (e) => { alert(apolloErrorMessage(e)) },
   })
 
   const [schedulePeriod, { loading: periodLoading }] = useMutation(SCHEDULE_PERIOD_ROTATIONS, {
@@ -319,12 +319,12 @@ export default function RotationsPage() {
 
   const [applySolution] = useMutation(APPLY_ROTATION_SOLUTION, {
     onCompleted: () => { setShowSolutionModal(false); setApplyingSolution(null); refetch() },
-    onError: (e) => { alert(e.graphQLErrors?.[0]?.message ?? e.message); setApplyingSolution(null) },
+    onError: (e) => { alert(apolloErrorMessage(e)); setApplyingSolution(null) },
   })
 
   const [applyRebuild, { loading: applyingRebuild }] = useMutation(APPLY_REBUILD, {
     onCompleted: () => { setRebuildApplied(true); refetch() },
-    onError: (e) => alert(e.graphQLErrors?.[0]?.message ?? e.message),
+    onError: (e) => alert(apolloErrorMessage(e)),
   })
 
   // ── Computed ──────────────────────────────────────────────────

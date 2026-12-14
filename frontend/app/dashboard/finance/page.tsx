@@ -26,7 +26,7 @@ import { ZiarStatsPanel } from '@/components/finance/ZiarStatsPanel'
 import { RECORD_CONTRIBUTION, CREATE_EXPENSE } from '@/graphql/mutations/finance'
 import { UPDATE_ROTATION_STATUS } from '@/graphql/mutations/rotations'
 import { CREATE_EVENT, UPDATE_EVENT, CLOSE_EVENT, DELETE_EVENT, RECORD_EVENT_CONTRIBUTION } from '@/graphql/mutations/events'
-import { formatDate } from '@/lib/utils'
+import { formatDate, apolloErrorMessage } from '@/lib/utils'
 
 type FinanceTab = 'tours' | 'ziar' | 'evenements' | 'social' | 'statistiques' | 'historique'
 
@@ -111,11 +111,11 @@ export default function FinancePage() {
       // Prochaine saisie : retour au type par défaut (cotisation Ziar), champs vidés
       setCType('cotisation'); setCAmount(''); setCNotes('')
     },
-    onError: (e) => alert(e.graphQLErrors?.[0]?.message ?? e.message),
+    onError: (e) => alert(apolloErrorMessage(e)),
   })
   const [createExpense, { loading: savingE }] = useMutation(CREATE_EXPENSE, {
     onCompleted: () => { setShowExpenseModal(false); refetchE() },
-    onError: (e) => alert(e.graphQLErrors?.[0]?.message ?? e.message),
+    onError: (e) => alert(apolloErrorMessage(e)),
   })
 
   const contributions: any[] = contribData?.contributions?.data ?? []
@@ -1244,7 +1244,7 @@ function EvenementsTab({ events, dahiraId, members, onSelect, onRefetch }: {
 
   const [createEvent, { loading: creating }] = useMutation(CREATE_EVENT, {
     onCompleted: () => { onRefetch(); setShowCreateModal(false) },
-    onError: (e) => alert(e.graphQLErrors?.[0]?.message ?? e.message),
+    onError: (e) => alert(apolloErrorMessage(e)),
   })
   const [editingEvent, setEditingEvent] = useState<any | null>(null)
   const [updateEvent, { loading: updating }] = useMutation(UPDATE_EVENT, {
@@ -1254,11 +1254,11 @@ function EvenementsTab({ events, dahiraId, members, onSelect, onRefetch }: {
   })
   const [closeEvent] = useMutation(CLOSE_EVENT, {
     onCompleted: onRefetch,
-    onError: (e) => alert(e.graphQLErrors?.[0]?.message ?? e.message),
+    onError: (e) => alert(apolloErrorMessage(e)),
   })
   const [deleteEvent] = useMutation(DELETE_EVENT, {
     onCompleted: onRefetch,
-    onError: (e) => alert(e.graphQLErrors?.[0]?.message ?? e.message),
+    onError: (e) => alert(apolloErrorMessage(e)),
   })
 
   const filtered = events.filter(e => filterStatus === 'all' ? true : e.status === filterStatus)
@@ -1478,7 +1478,7 @@ function EventPaymentDrawer({ event, dahiraId, onClose, onSaved, onRefresh }: {
 
   const [recordContrib, { loading: saving }] = useMutation(RECORD_EVENT_CONTRIBUTION, {
     refetchQueries: ['GetEventStats'],
-    onError: (e) => alert(e.graphQLErrors?.[0]?.message ?? e.message),
+    onError: (e) => alert(apolloErrorMessage(e)),
   })
 
   const allMembers: any[] = useMemo(() =>

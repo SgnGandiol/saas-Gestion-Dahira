@@ -12,6 +12,7 @@ import { Logo } from '@/components/layout/Logo'
 import { useAuthStore } from '@/store/auth.store'
 import { GET_INVITATION_INFO } from '@/graphql/queries/invitations'
 import { REGISTER_VIA_INVITATION } from '@/graphql/mutations/invitations'
+import { apolloErrorMessage } from '@/lib/utils'
 
 const REASON_MESSAGES: Record<string, string> = {
   not_found: "Ce lien d'inscription n'existe pas.",
@@ -66,7 +67,7 @@ export default function JoinPage() {
       setTimeout(() => router.push('/dashboard'), 100)
     },
     onError: (err: any) => {
-      setServerError(err.graphQLErrors?.[0]?.message ?? err.message ?? "Erreur lors de l'inscription.")
+      setServerError(apolloErrorMessage(err))
     },
   })
 

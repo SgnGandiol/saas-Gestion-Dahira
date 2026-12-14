@@ -1,5 +1,6 @@
 'use client'
 
+import { apolloErrorMessage } from '@/lib/utils'
 import { useQuery, useMutation } from '@apollo/client/react'
 import { Tag, Plus, Edit2, Trash2 } from 'lucide-react'
 import { useState } from 'react'
@@ -51,17 +52,17 @@ export default function CategoriesPage() {
 
   const [createCategory, { loading: createLoading }] = useMutation(CREATE_MEMBER_CATEGORY, {
     onCompleted: () => { refetch(); closeModal() },
-    onError: (e) => setFormError(e.graphQLErrors?.[0]?.message ?? 'Erreur création'),
+    onError: (e) => setFormError(apolloErrorMessage(e)),
   })
 
   const [updateCategory, { loading: updateLoading }] = useMutation(UPDATE_MEMBER_CATEGORY, {
     onCompleted: () => { refetch(); closeModal() },
-    onError: (e) => setFormError(e.graphQLErrors?.[0]?.message ?? 'Erreur mise à jour'),
+    onError: (e) => setFormError(apolloErrorMessage(e)),
   })
 
   const [deleteCategory, { loading: deleteLoading }] = useMutation(DELETE_MEMBER_CATEGORY, {
     onCompleted: () => refetch(),
-    onError: (e) => alert(e.graphQLErrors?.[0]?.message ?? e.message),
+    onError: (e) => alert(apolloErrorMessage(e)),
   })
 
   const { register, handleSubmit, reset, watch, setValue, formState: { errors } } = useForm<CategoryFormData>({

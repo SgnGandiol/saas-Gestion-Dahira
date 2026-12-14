@@ -21,6 +21,20 @@ class Member extends Model implements AuthenticatableContract
     protected static function booted(): void
     {
         static::addGlobalScope(new TenantScope());
+
+        // Suppression = archivage (SoftDeletes) : paiements et historique conservés.
+        // On coupe ses accès et on libère le compte du bureau rattaché.
+        static::deleting(function (Member $member) {
+            if ($member->isForceDeleting()) {
+                return;
+            }
+            MemberDevice::withoutGlobalScopes()->where('member_id', $member->id)->whereNull('revoked_at')
+                ->update(['revoked_at' => now(), 'revoked_reason' => 'admin']);
+            if ($member->user_id !== null) {
+                // SoftDeletes n'enregistre que deleted_at : sauvegarde explicite
+                $member->forceFill(['user_id' => null])->saveQuietly();
+            }
+        });
     }
 
     protected $fillable = [

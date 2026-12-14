@@ -132,7 +132,7 @@ type Mutation {
     updateDahira(id: ID!, input: UpdateDahiraInput! @spread): Dahira!
         @update @guard(with: ["sanctum"])
 
-    deleteDahira(id: ID!): Dahira @delete @guard(with: ["sanctum"])
+    deleteDahira(id: ID! @whereKey): Dahira @delete @guard(with: ["sanctum"])
 
     # ── Membres ──────────────────────────────────────────────
     createMember(input: CreateMemberInput! @spread): Member!
@@ -141,7 +141,7 @@ type Mutation {
     updateMember(id: ID!, input: UpdateMemberInput! @spread): Member!
         @update @guard(with: ["sanctum"])
 
-    deleteMember(id: ID!): Member @delete @guard(with: ["sanctum"])
+    deleteMember(id: ID! @whereKey): Member @delete @guard(with: ["sanctum"])
 
     # ── Catégories de membres ─────────────────────────────────
     createMemberCategory(input: CreateMemberCategoryInput! @spread): MemberCategory!
@@ -150,7 +150,7 @@ type Mutation {
     updateMemberCategory(id: ID!, input: UpdateMemberCategoryInput! @spread): MemberCategory!
         @update @guard(with: ["sanctum"])
 
-    deleteMemberCategory(id: ID!): MemberCategory @delete @guard(with: ["sanctum"])
+    deleteMemberCategory(id: ID! @whereKey): MemberCategory @delete @guard(with: ["sanctum"])
 
     # ── Maisons ──────────────────────────────────────────────
     createHouse(input: CreateHouseInput! @spread): House!
@@ -159,7 +159,7 @@ type Mutation {
     updateHouse(id: ID!, input: UpdateHouseInput! @spread): House!
         @update @guard(with: ["sanctum"])
 
-    deleteHouse(id: ID!): House @delete @guard(with: ["sanctum"])
+    deleteHouse(id: ID! @whereKey): House @delete @guard(with: ["sanctum"])
 
     # ── Rotations ────────────────────────────────────────────
     scheduleRotation(dahira_id: ID!, scheduled_date: Date!, member_id: ID!, house_id: ID, force_rebuild: Boolean, insert_mode: Boolean, notes: String): ScheduleRotationPayload!
@@ -194,7 +194,7 @@ type Mutation {
         @guard(with: ["sanctum"])
         @field(resolver: "App\\GraphQL\\Mutations\\AssignmentMutation@toggle")
 
-    deleteAssignment(id: ID!): Assignment @delete @guard(with: ["sanctum"])
+    deleteAssignment(id: ID! @whereKey): Assignment @delete @guard(with: ["sanctum"])
 
     # ── Finance ──────────────────────────────────────────────
     "Enregistre une cotisation ; une semaine « en attente » du membre est réglée au lieu d'être dupliquée."

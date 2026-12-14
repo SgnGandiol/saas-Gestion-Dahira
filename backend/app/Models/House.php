@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Scopes\TenantScope;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
@@ -13,6 +14,14 @@ class House extends Model
     protected static function booted(): void
     {
         static::addGlobalScope(new TenantScope());
+
+        // La suppression effacerait l'historique des tours (cascade) : refusée s'il en existe
+        static::deleting(function (House $house) {
+            $tours = $house->rotations()->count();
+            if ($tours > 0) {
+                throw ValidationException::withMessages(['id' => "Cette maison a $tours tour(s) dans l'historique : elle ne peut pas être supprimée."]);
+            }
+        });
     }
     protected $fillable = [
         'dahira_id', 'label', 'address',

@@ -1,5 +1,6 @@
 'use client'
 
+import { apolloErrorMessage } from '@/lib/utils'
 import { useQuery, useMutation } from '@apollo/client/react'
 import { Building2, Plus, Search, Edit2, Trash2 } from 'lucide-react'
 import { useState } from 'react'
@@ -23,7 +24,7 @@ export default function DahirasPage() {
 
   const [deleteDahira, { loading: deleteLoading }] = useMutation(DELETE_DAHIRA, {
     onCompleted: () => refetch(),
-    onError: (err) => alert('Erreur : ' + (err.graphQLErrors?.[0]?.message ?? err.message)),
+    onError: (err) => alert('Erreur : ' + apolloErrorMessage(err)),
   })
 
   const dahiras: Dahira[] = data?.dahiras ?? []

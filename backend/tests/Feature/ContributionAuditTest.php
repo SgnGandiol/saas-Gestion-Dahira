@@ -129,8 +129,9 @@ class ContributionAuditTest extends TestCase
         $this->assertTrue($r->json('data.setMemberCollector.is_collector'));
         $this->assertTrue((bool) DB::table('members')->where('id', $this->awa)->value('is_collector'));
 
-        // Le trésorier ne désigne pas les financiers
-        $this->assertNotEmpty($this->gql($this->tresorier, $q($this->modou, 'true'))->json('errors'));
+        // Grille des permissions : le trésorier désigne aussi les financiers, pas le secrétaire
+        $this->assertNull($this->gql($this->tresorier, $q($this->modou, 'true'))->json('errors'));
+        $this->assertNotEmpty($this->gql($this->user('secretaire', 'Sec'), $q($this->modou, 'false'))->json('errors'));
 
         // Un membre d'un autre dahira est introuvable
         $other = Dahira::create(['name' => 'Autre', 'slug' => 'autre', 'is_active' => true]);

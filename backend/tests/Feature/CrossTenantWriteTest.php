@@ -104,11 +104,11 @@ class CrossTenantWriteTest extends TestCase
         $u = $this->user('membre', $this->a);
 
         $r = $this->gql($u, "mutation { deleteEvent(id: {$this->eventA}) { id } }");
-        $this->assertStringContainsString('responsables', $r->json('errors.0.message'));
+        $this->assertStringContainsString('permission', $r->json('errors.0.message'));
         $this->assertTrue(DB::table('events')->where('id', $this->eventA)->exists());
 
         $r = $this->gql($u, "mutation { createMember(input: { dahira_id: {$this->a->id}, first_name: \"Xa\", last_name: \"Yo\" }) { id } }");
-        $this->assertStringContainsString('responsables', $r->json('errors.0.message'));
+        $this->assertStringContainsString('permission', $r->json('errors.0.message'));
         $this->assertSame(0, Member::withoutGlobalScopes()->where('first_name', 'Xa')->count());
     }
 
@@ -142,11 +142,15 @@ class CrossTenantWriteTest extends TestCase
 
     public function test_staff_roles_keep_write_access(): void
     {
-        foreach (['admin', 'secretaire', 'tresorier', 'organisateur'] as $i => $role) {
+        // Grille des permissions : membres gérés par admin, secrétaire, trésorier ; pas l'organisateur
+        foreach (['admin', 'secretaire', 'tresorier'] as $i => $role) {
             $r = $this->gql($this->user($role, $this->a),
                 "mutation { createMember(input: { dahira_id: {$this->a->id}, first_name: \"Staff{$i}\", last_name: \"Ok\" }) { id } }");
             $this->assertNull($r->json('errors'), $role.' : '.json_encode($r->json('errors')));
         }
+        $r = $this->gql($this->user('organisateur', $this->a),
+            "mutation { createMember(input: { dahira_id: {$this->a->id}, first_name: \"Orga\", last_name: \"No\" }) { id } }");
+        $this->assertStringContainsString('permission', $r->json('errors.0.message'));
     }
 
     public function test_public_mutations_stay_reachable_without_account(): void

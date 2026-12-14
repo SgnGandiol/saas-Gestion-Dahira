@@ -16,6 +16,8 @@ interface User {
   name: string
   email: string
   roles: string[]
+  /** Permissions du compte (rôle + individuelles), voir backend App\Support\Permissions */
+  permissions?: string[]
   dahira?: {
     id: string
     name: string
@@ -84,3 +86,10 @@ export const useAuthStore = create<AuthState>()(
     }
   )
 )
+
+/** Le compte connecté a-t-il cette permission ? (super_admin : toujours) */
+export function useCan(permission: string): boolean {
+  return useAuthStore((s) =>
+    s.user?.roles?.includes('super_admin') === true || (s.user?.permissions ?? []).includes(permission),
+  )
+}

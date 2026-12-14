@@ -6,6 +6,7 @@ use App\Models\Contribution;
 use App\Models\ContributionAudit;
 use App\Models\Member;
 use App\Models\User;
+use App\Support\Permissions;
 use GraphQL\Error\Error;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -17,15 +18,10 @@ use Illuminate\Validation\ValidationException;
  */
 final class ContributionAuditResolver
 {
-    /** Voir l'historique, corriger, annuler un paiement. */
-    private const FINANCE_ROLES = ['super_admin', 'admin', 'tresorier'];
-
-    /** Désigner les financiers. */
-    private const ADMIN_ROLES = ['super_admin', 'admin'];
 
     public function setCollector(null $root, array $args): Member
     {
-        $this->requireRole(self::ADMIN_ROLES, 'Seul un administrateur peut désigner les financiers.');
+        $this->requirePermission(Permissions::MEMBERS_COLLECTORS, 'Votre compte ne peut pas désigner les financiers.');
 
         // TenantScope : seul un membre du dahira du compte est trouvé
         $member = Member::findOrFail($args['member_id']);
@@ -36,7 +32,7 @@ final class ContributionAuditResolver
 
     public function update(null $root, array $args): Contribution
     {
-        $this->requireRole(self::FINANCE_ROLES, 'Seuls l\'administrateur et le trésorier corrigent un paiement.');
+        $this->requirePermission(Permissions::FINANCE_CORRECT, 'Votre compte ne peut pas corriger un paiement.');
 
         $c = Contribution::findOrFail($args['id']);
         $data = array_intersect_key($args['input'], array_flip(['amount', 'paid_at', 'status', 'notes']));
@@ -50,7 +46,7 @@ final class ContributionAuditResolver
 
     public function cancel(null $root, array $args): Contribution
     {
-        $this->requireRole(self::FINANCE_ROLES, 'Seuls l\'administrateur et le trésorier annulent un paiement.');
+        $this->requirePermission(Permissions::FINANCE_CORRECT, 'Votre compte ne peut pas annuler un paiement.');
 
         // La portée « non annulé » fait qu'un paiement déjà annulé n'est pas trouvé
         $c = Contribution::find($args['id']);
@@ -64,7 +60,7 @@ final class ContributionAuditResolver
 
     public function history(null $root, array $args): array
     {
-        $user = $this->requireRole(self::FINANCE_ROLES, 'Accès réservé à l\'administrateur et au trésorier.');
+        $user = $this->requirePermission(Permissions::FINANCE_CORRECT, 'Accès réservé aux comptes qui corrigent les paiements.');
         $dahiraId = (int) $args['dahira_id'];
         if (! $user->hasRole('super_admin') && (int) $user->dahira_id !== $dahiraId) {
             throw new Error('Accès refusé à ce dahira.');
@@ -181,10 +177,10 @@ final class ContributionAuditResolver
         return ['unknown', null, 'Auteur inconnu'];
     }
 
-    private function requireRole(array $roles, string $message): User
+    private function requirePermission(string $permission, string $message): User
     {
         $user = Auth::guard('sanctum')->user();
-        if (! $user instanceof User || ! $user->hasAnyRole($roles)) {
+        if (! $user instanceof User || ! $user->can($permission)) {
             throw new Error($message);
         }
 

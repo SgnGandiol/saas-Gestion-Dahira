@@ -10,7 +10,7 @@ import {
 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { useAuthStore } from '@/store/auth.store'
+import { useAuthStore, useCan } from '@/store/auth.store'
 import { useActiveDahiraId } from '@/hooks/useActiveDahira'
 import { GET_ROTATIONS, SUGGEST_NEXT_HOUSE } from '@/graphql/queries/rotations'
 import { GET_MEMBERS } from '@/graphql/queries/members'
@@ -178,6 +178,7 @@ function CascadePreviewTable({ preview }: { preview: CascadePreview }) {
 }
 
 export default function RotationsPage() {
+  const canTours = useCan('tours.manage')
   const { user } = useAuthStore()
   const dahiraId = useActiveDahiraId()
 
@@ -1443,6 +1444,7 @@ export default function RotationsPage() {
           <h1 className="text-2xl font-bold text-gray-900">Tours de Dahira</h1>
           <p className="text-sm text-gray-500 mt-1">{total} tours au total</p>
         </div>
+        {canTours && (
         <div className="flex flex-wrap gap-2">
           <Button onClick={() => { setRebuildPreview(null); setRebuildApplied(false); setShowRebuildModal(true) }}
             variant="ghost" className="flex-1 sm:flex-none border border-emerald-300 text-emerald-700 hover:bg-emerald-50">
@@ -1472,6 +1474,7 @@ export default function RotationsPage() {
             <span className="sm:hidden">Auto</span>
           </Button>
         </div>
+        )}
       </div>
 
       {/* ── Sous-onglets ─────────────────────────────────────────── */}

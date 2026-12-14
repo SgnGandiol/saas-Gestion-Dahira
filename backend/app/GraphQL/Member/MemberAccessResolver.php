@@ -10,6 +10,7 @@ use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Facades\DB;
 use App\Models\Scopes\TenantScope;
 use App\Models\User;
+use App\Support\Permissions;
 use App\Services\MemberLoginService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Auth;
@@ -22,7 +23,6 @@ use Illuminate\Support\Facades\Auth;
  */
 class MemberAccessResolver
 {
-    private const ROLES = ['super_admin', 'admin', 'secretaire'];
 
     private const BATCH_MAX = 200;
 
@@ -168,8 +168,8 @@ class MemberAccessResolver
     public function linkUser(null $root, array $args): Member
     {
         $admin = Auth::guard('sanctum')->user();
-        if (! $admin instanceof User || ! $admin->hasAnyRole(['super_admin', 'admin'])) {
-            throw new AuthorizationException('Seuls les administrateurs rattachent un compte du bureau à un membre.');
+        if (! $admin instanceof User || ! $admin->can(Permissions::USERS_MANAGE)) {
+            throw new AuthorizationException('Votre compte ne gère pas les comptes de l\'équipe.');
         }
         $member = $this->member($admin, $args['member_id']);
 
@@ -247,8 +247,8 @@ class MemberAccessResolver
     {
         $user = Auth::guard('sanctum')->user();
 
-        if (! $user instanceof User || ! $user->hasAnyRole(self::ROLES)) {
-            throw new AuthorizationException('Seuls les administrateurs et secrétaires gèrent les accès des membres.');
+        if (! $user instanceof User || ! $user->can(Permissions::MEMBER_ACCESS_MANAGE)) {
+            throw new AuthorizationException('Votre compte ne gère pas les accès des membres.');
         }
 
         return $user;

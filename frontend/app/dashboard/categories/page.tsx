@@ -10,7 +10,7 @@ import { z } from 'zod'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { useAuthStore } from '@/store/auth.store'
+import { useAuthStore, useCan } from '@/store/auth.store'
 import { useActiveDahiraId } from '@/hooks/useActiveDahira'
 import { GET_MEMBER_CATEGORIES } from '@/graphql/queries/categories'
 import { CREATE_MEMBER_CATEGORY, UPDATE_MEMBER_CATEGORY, DELETE_MEMBER_CATEGORY } from '@/graphql/mutations/categories'
@@ -36,6 +36,7 @@ const COLOR_PRESETS = [
 ]
 
 export default function CategoriesPage() {
+  const canManage = useCan('categories.manage')
   const { user } = useAuthStore()
   const dahiraId = useActiveDahiraId()
 
@@ -199,10 +200,10 @@ export default function CategoriesPage() {
           <h1 className="text-2xl font-bold text-gray-900">Catégories de membres</h1>
           <p className="text-sm text-gray-500 mt-1">{categories.length} catégorie{categories.length > 1 ? 's' : ''}</p>
         </div>
-        <Button onClick={openCreate} className="bg-emerald-600 hover:bg-emerald-700">
+        {canManage && <Button onClick={openCreate} className="bg-emerald-600 hover:bg-emerald-700">
           <Plus className="h-4 w-4" />
           Nouvelle catégorie
-        </Button>
+        </Button>}
       </div>
 
       <Card>

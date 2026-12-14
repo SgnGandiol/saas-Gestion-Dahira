@@ -7,7 +7,7 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { useAuthStore } from '@/store/auth.store'
+import { useCan } from '@/store/auth.store'
 import { useActiveDahiraId } from '@/hooks/useActiveDahira'
 import { GET_MEMBERS } from '@/graphql/queries/members'
 import { CREATE_EVENT } from '@/graphql/mutations/events'
@@ -19,7 +19,6 @@ import {
   type AgendaItem, type AgendaKind, type EntryType,
 } from '@/graphql/queries/agenda'
 
-const STAFF = ['super_admin', 'admin', 'secretaire', 'tresorier', 'organisateur']
 const WEEKDAYS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim']
 
 type View = 'calendar' | 'list' | 'cards'
@@ -53,9 +52,8 @@ const emptyEntry = (date: string): EntryForm => ({
 })
 
 export default function AgendaPage() {
-  const { user } = useAuthStore()
   const dahiraId = useActiveDahiraId()
-  const canEdit = (user?.roles ?? []).some((r: string) => STAFF.includes(r))
+  const canEdit = useCan('agenda.manage')
   const today = ymd(new Date())
 
   const [view, setView] = useState<View>('calendar')

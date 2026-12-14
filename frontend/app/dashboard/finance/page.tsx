@@ -11,7 +11,7 @@ import {
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { useAuthStore } from '@/store/auth.store'
+import { useAuthStore, useCan } from '@/store/auth.store'
 import { useActiveDahiraId } from '@/hooks/useActiveDahira'
 import { GET_CONTRIBUTIONS, GET_EXPENSES } from '@/graphql/queries/finance'
 import { GET_MEMBERS } from '@/graphql/queries/members'
@@ -60,6 +60,8 @@ const EXPENSE_CATEGORIES = [
 ]
 
 export default function FinancePage() {
+  const canRecord = useCan('finance.record')
+  const canExpenses = useCan('expenses.manage')
   const { user } = useAuthStore()
   const dahiraId = useActiveDahiraId()
 
@@ -277,12 +279,12 @@ export default function FinancePage() {
           <p className="text-sm text-gray-500 mt-0.5">Cotisations · Dépenses · Ziar Annuel</p>
         </div>
         <div className="flex gap-2">
-          <Button onClick={() => setShowExpenseModal(true)} variant="ghost" className="flex-1 sm:flex-none border border-red-200 text-red-600 hover:bg-red-50 text-sm">
+          {canExpenses && <Button onClick={() => setShowExpenseModal(true)} variant="ghost" className="flex-1 sm:flex-none border border-red-200 text-red-600 hover:bg-red-50 text-sm">
             <TrendingDown className="h-4 w-4" /> Dépense
-          </Button>
-          <Button onClick={() => setShowContribModal(true)} className="flex-1 sm:flex-none bg-emerald-600 hover:bg-emerald-700 text-sm">
+          </Button>}
+          {canRecord && <Button onClick={() => setShowContribModal(true)} className="flex-1 sm:flex-none bg-emerald-600 hover:bg-emerald-700 text-sm">
             <Plus className="h-4 w-4" /> Cotisation
-          </Button>
+          </Button>}
         </div>
       </div>
 

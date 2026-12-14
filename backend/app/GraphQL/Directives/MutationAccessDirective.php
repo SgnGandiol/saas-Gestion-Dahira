@@ -2,6 +2,7 @@
 
 namespace App\GraphQL\Directives;
 
+use App\Support\Permissions;
 use App\Models\User;
 use Closure;
 use GraphQL\Type\Definition\ResolveInfo;
@@ -15,13 +16,15 @@ use Nuwave\Lighthouse\Support\Contracts\GraphQLContext;
 /**
  * Contrôle d'accès appliqué à TOUTES les mutations (middleware global, config/lighthouse.php).
  *
- * Défaut sûr : une mutation non listée exige un rôle de gestion. Le compte
- * « membre » (inscrit par invitation) ne peut donc rien écrire côté admin.
+ * Défaut sûr : une mutation non classée est refusée (sauf super_admin).
  *
  * - PUBLIC       : connexion, espace membre (auth par cookie d'appareil) → pas de contrôle ici.
- * - SUPER_ADMIN  : création / suppression de dahira, comptes.
+ * - MEMBER       : espace membre (@guard member) → pas de contrôle ici.
+ * - ANY_ACCOUNT  : tout compte connecté (bascule vers son espace membre).
+ * - SUPER_ADMIN  : création / suppression de dahira, comptes de la plateforme.
+ * - Permissions::MUTATIONS : permission requise (rôle ou permission individuelle).
  * - DAHIRA_SCOPED: mutations du modèle Dahira (non filtré par TenantScope) → id = dahira de l'utilisateur.
- * - Toute autre  : rôle de gestion + tout `dahira_id` présent dans les arguments = dahira de l'utilisateur.
+ * - Tout `dahira_id` présent dans les arguments = dahira de l'utilisateur.
  *
  * Le filtrage par dahira des lectures/écritures par id reste assuré par TenantScope,
  * dont l'en-tête X-Tenant-ID est verrouillé par ResolveTenantMiddleware.
@@ -30,12 +33,16 @@ class MutationAccessDirective extends BaseDirective implements FieldMiddleware
 {
     public const STAFF_ROLES = ['super_admin', 'admin', 'secretaire', 'tresorier', 'organisateur'];
 
-    private const PUBLIC = [
+    public const PUBLIC = [
         'login', 'logout', 'registerViaInvitation',
         'consumeLoginLink', 'redeemLoginCode', 'removeDeviceProfile', 'issueTransferCode',
     ];
 
-    private const SUPER_ADMIN = ['createDahira', 'deleteDahira', 'register', 'changeUserPassword'];
+    public const MEMBER = ['updateMyProfile', 'revokeMyDevice', 'collectorRecord', 'collectorUpdate', 'collectorCancel'];
+
+    public const ANY_ACCOUNT = ['switchToMemberSpace'];
+
+    public const SUPER_ADMIN = ['createDahira', 'deleteDahira', 'register', 'changeUserPassword'];
 
     private const DAHIRA_SCOPED = ['updateDahira'];
 
@@ -54,7 +61,7 @@ GRAPHQL;
         }
 
         $field = $fieldValue->getFieldName();
-        if (in_array($field, self::PUBLIC, true)) {
+        if (in_array($field, self::PUBLIC, true) || in_array($field, self::MEMBER, true)) {
             return;
         }
 
@@ -80,8 +87,17 @@ GRAPHQL;
             throw new AuthorizationException('Action réservée au super administrateur.');
         }
 
-        if (! $user->hasAnyRole(self::STAFF_ROLES)) {
-            throw new AuthorizationException('Action réservée aux responsables du dahira.');
+        if (in_array($field, self::ANY_ACCOUNT, true)) {
+            return;
+        }
+
+        $permission = Permissions::MUTATIONS[$field] ?? null;
+        if ($permission === null) {
+            throw new AuthorizationException('Action non autorisée.');
+        }
+        if (! $user->can($permission)) {
+            $label = Permissions::CATALOG[$permission][1] ?? $permission;
+            throw new AuthorizationException("Votre compte n'a pas la permission : $label.");
         }
 
         $own = (int) $user->dahira_id;

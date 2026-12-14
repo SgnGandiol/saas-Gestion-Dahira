@@ -2,15 +2,15 @@
 
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery } from '@apollo/client/react'
-import { Users, Building2, Shield, KeyRound, BellRing } from 'lucide-react'
+import { Building2, Shield, BellRing } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { useAuthStore } from '@/store/auth.store'
 import { useActiveDahira, useActiveDahiraId } from '@/hooks/useActiveDahira'
 import { GET_ME } from '@/graphql/queries/dashboard'
-import { GET_DAHIRA_USERS } from '@/graphql/queries/users'
 import { UPDATE_DAHIRA } from '@/graphql/mutations/dahiras'
 import { ChangePasswordModal } from '@/components/settings/ChangePasswordModal'
+import { TeamManager } from '@/components/settings/TeamManager'
 
 const ROLE_LABELS: Record<string, { label: string; color: string }> = {
   super_admin:   { label: 'Super Admin',    color: 'bg-purple-100 text-purple-700' },
@@ -22,21 +22,16 @@ const ROLE_LABELS: Record<string, { label: string; color: string }> = {
 }
 
 export default function SettingsPage() {
-  const { user: storeUser, isSuperAdmin } = useAuthStore()
+  const { user: storeUser } = useAuthStore()
   const activeDahira = useActiveDahira()
   const dahiraId = useActiveDahiraId()
 
   const [pwdTarget, setPwdTarget] = useState<{ id: string; name: string } | null>(null)
 
   const { data: meData } = useQuery(GET_ME)
-  const { data: usersData } = useQuery(GET_DAHIRA_USERS, {
-    variables: { dahira_id: dahiraId },
-    skip: !dahiraId,
-  })
 
   const me     = meData?.me ?? storeUser
   const dahira = activeDahira ?? me?.dahira
-  const team: any[] = usersData?.dahiraUsers ?? []
 
   const [reminders24h, setReminders24h] = useState(true)
   const [reminders2h, setReminders2h] = useState(true)
@@ -182,55 +177,8 @@ export default function SettingsPage() {
         </CardContent>
       </Card>
 
-      {/* Équipe dirigeante */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Users className="h-5 w-5 text-emerald-600" />
-            Équipe dirigeante
-            <span className="ml-auto text-sm font-normal text-gray-400">{team.length} compte(s)</span>
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          {!dahiraId ? (
-            <p className="text-sm text-gray-500">Sélectionnez une dahira pour voir l'équipe.</p>
-          ) : team.length === 0 ? (
-            <p className="text-sm text-gray-500">Aucun compte utilisateur pour cette dahira.</p>
-          ) : (
-            <div className="space-y-2">
-              {team.map((u: any) => (
-                <div key={u.id} className="flex items-center justify-between rounded-xl bg-gray-50 px-4 py-3 gap-3">
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium text-gray-900 truncate">{u.name}</p>
-                    <p className="text-xs text-gray-500 truncate">{u.email}</p>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <div className="flex gap-1 flex-wrap justify-end">
-                      {(u.roles ?? []).map((role: string) => {
-                        const cfg = ROLE_LABELS[role] ?? { label: role, color: 'bg-gray-100 text-gray-600' }
-                        return (
-                          <span key={role} className={`rounded-full px-2 py-0.5 text-xs font-medium ${cfg.color}`}>
-                            {cfg.label}
-                          </span>
-                        )
-                      })}
-                    </div>
-                    {isSuperAdmin() && (
-                      <button
-                        onClick={() => setPwdTarget({ id: u.id, name: u.name })}
-                        title="Changer le mot de passe"
-                        className="flex items-center justify-center h-7 w-7 rounded-lg text-gray-400 hover:text-emerald-600 hover:bg-emerald-50 transition-colors shrink-0"
-                      >
-                        <KeyRound className="h-3.5 w-3.5" />
-                      </button>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+      {/* Équipe dirigeante : comptes, rôles, permissions */}
+      <TeamManager dahiraId={dahiraId} onChangePassword={setPwdTarget} />
 
       <div className="text-center text-xs text-gray-400 pt-4">
         SGD v1.0 · Laravel 12 · Next.js 16 · GraphQL

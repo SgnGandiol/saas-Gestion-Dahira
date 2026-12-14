@@ -329,6 +329,12 @@ type User {
     member: Member @hasOne
     roles: [String!]!
         @method(name: "getRoleNames")
+    "Toutes les permissions du compte (rôle + individuelles)."
+    permissions: [String!]!
+        @method(name: "permissionNames")
+    "Permissions individuelles, en plus de celles du rôle."
+    direct_permissions: [String!]!
+        @method(name: "directPermissionNames")
     created_at: DateTime!
     updated_at: DateTime!
 }
@@ -1878,4 +1884,42 @@ extend type Mutation {
         @guard(with: ["sanctum"])
         @throttle(maxAttempts: 10, decayMinutes: 1)
         @field(resolver: "App\\GraphQL\\Member\\MemberAuthResolver@switchFromStaff")
+}
+
+# ── Équipe du bureau : comptes, rôles, permissions ─────────────
+
+extend type Query {
+    "Catalogue des permissions du bureau et rôles qui les ont par défaut."
+    permissionCatalog: [PermissionInfo!]!
+        @guard(with: ["sanctum"])
+        @field(resolver: "App\\GraphQL\\Staff\\StaffUserResolver@catalog")
+}
+
+type PermissionInfo {
+    code: String!
+    group: String!
+    label: String!
+    "Rôles qui ont cette permission par défaut."
+    roles: [String!]!
+}
+
+extend type Mutation {
+    "Crée un compte du bureau dans son dahira (rôle + permissions individuelles en plus)."
+    createStaffUser(input: CreateStaffUserInput!): User!
+        @guard(with: ["sanctum"])
+        @field(resolver: "App\\GraphQL\\Staff\\StaffUserResolver@create")
+
+    "Change le rôle et les permissions individuelles d'un compte du bureau."
+    updateStaffUser(id: ID!, role: String!, permissions: [String!]!): User!
+        @guard(with: ["sanctum"])
+        @field(resolver: "App\\GraphQL\\Staff\\StaffUserResolver@update")
+}
+
+input CreateStaffUserInput {
+    dahira_id: ID!
+    name: String! @rules(apply: ["required", "string", "min:2", "max:120"])
+    email: String! @rules(apply: ["required", "email", "max:150", "unique:users,email"])
+    password: String! @rules(apply: ["required", "string", "min:8"])
+    role: String!
+    permissions: [String!]
 }

@@ -8,7 +8,7 @@ import { useState, useMemo } from 'react'
 import { MemberModal } from '@/components/members/MemberModal'
 import { MemberDetailDrawer } from '@/components/members/MemberDetailDrawer'
 import { InviteLinkModal } from '@/components/members/InviteLinkModal'
-import { useAuthStore } from '@/store/auth.store'
+import { useAuthStore, useCan } from '@/store/auth.store'
 import { useActiveDahira, useActiveDahiraId } from '@/hooks/useActiveDahira'
 import { SET_MEMBER_COLLECTOR } from '@/graphql/queries/collectorAdmin'
 import { GET_MEMBERS } from '@/graphql/queries/members'
@@ -45,6 +45,7 @@ const profileIncomplete = (m: Member) => !m.photo_url || !m.phone || !m.professi
 const RECENT_PHOTO_DAYS = 30
 
 export default function MembersPage() {
+  const canManageMembers = useCan('members.manage')
   const { user } = useAuthStore()
   const dahiraId = useActiveDahiraId()
   const activeDahira = useActiveDahira()
@@ -177,17 +178,17 @@ export default function MembersPage() {
               <span className="hidden sm:inline">Liens de connexion</span>
             </Link>
           )}
-          <button onClick={() => setIsInviteModalOpen(true)}
+          {canManageMembers && <button onClick={() => setIsInviteModalOpen(true)}
             className="flex items-center gap-2 h-10 px-4 rounded-xl border border-emerald-600 text-emerald-600 hover:bg-emerald-50 text-sm font-semibold transition-colors">
             <Link2 className="h-4 w-4" />
             <span className="hidden sm:inline">Inviter des membres</span>
-          </button>
-          <button onClick={() => handleOpenModal()}
+          </button>}
+          {canManageMembers && <button onClick={() => handleOpenModal()}
             className="flex items-center gap-2 h-10 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold transition-colors">
             <Plus className="h-4 w-4" />
             <span className="hidden sm:inline">Ajouter un membre</span>
             <span className="sm:hidden">Ajouter</span>
-          </button>
+          </button>}
         </div>
       </div>
 
@@ -385,6 +386,7 @@ export default function MembersPage() {
                     className="flex h-8 w-8 items-center justify-center rounded-xl text-gray-500 hover:bg-gray-100 transition-colors">
                     <Eye className="h-3.5 w-3.5" />
                   </button>
+                  {canManageMembers && <>
                   <button
                     onClick={() => handleOpenModal(m)}
                     title="Modifier"
@@ -398,6 +400,7 @@ export default function MembersPage() {
                     className="flex h-8 w-8 items-center justify-center rounded-xl text-red-500 hover:bg-red-50 transition-colors disabled:opacity-40">
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
+                  </>}
                 </div>
               </div>
             )

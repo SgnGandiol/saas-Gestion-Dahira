@@ -39,6 +39,22 @@ class User extends Authenticatable
         return $this->belongsTo(Dahira::class);
     }
 
+    /** Toutes les permissions (rôle + individuelles) ; super_admin : tout le catalogue. */
+    public function permissionNames(): array
+    {
+        if ($this->hasRole('super_admin')) {
+            return array_keys(\App\Support\Permissions::CATALOG);
+        }
+
+        return $this->getAllPermissions()->pluck('name')->sort()->values()->all();
+    }
+
+    /** Permissions individuelles, en plus de celles du rôle. */
+    public function directPermissionNames(): array
+    {
+        return $this->getDirectPermissions()->pluck('name')->sort()->values()->all();
+    }
+
     public function member(): HasOne
     {
         return $this->hasOne(Member::class);

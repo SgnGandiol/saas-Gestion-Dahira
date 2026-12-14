@@ -9,6 +9,7 @@ export const LOGIN_MUTATION = gql`
         name
         email
         roles
+        permissions
         dahira {
           id
           name
@@ -40,6 +41,7 @@ export const REGISTER_MUTATION = gql`
         name
         email
         roles
+        permissions
         dahira {
           id
           name

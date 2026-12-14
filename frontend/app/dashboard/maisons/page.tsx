@@ -10,7 +10,7 @@ import { z } from 'zod'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { useAuthStore } from '@/store/auth.store'
+import { useAuthStore, useCan } from '@/store/auth.store'
 import { useActiveDahiraId } from '@/hooks/useActiveDahira'
 import { GET_HOUSES } from '@/graphql/queries/families'
 import { CREATE_HOUSE, UPDATE_HOUSE, DELETE_HOUSE } from '@/graphql/mutations/families'
@@ -28,6 +28,7 @@ const houseSchema = z.object({
 type HouseFormData = z.infer<typeof houseSchema>
 
 export default function MaisonsPage() {
+  const canManage = useCan('houses.manage')
   const { user } = useAuthStore()
   const dahiraId = useActiveDahiraId()
 
@@ -181,10 +182,10 @@ export default function MaisonsPage() {
           <h1 className="text-2xl font-bold text-gray-900">Maisons</h1>
           <p className="text-sm text-gray-500 mt-1">{total} maison{total > 1 ? 's' : ''} enregistrée{total > 1 ? 's' : ''}</p>
         </div>
-        <Button onClick={openCreate} className="bg-emerald-600 hover:bg-emerald-700">
+        {canManage && <Button onClick={openCreate} className="bg-emerald-600 hover:bg-emerald-700">
           <Plus className="h-4 w-4" />
           Nouvelle maison
-        </Button>
+        </Button>}
       </div>
 
       <Card>
